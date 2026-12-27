@@ -105,6 +105,66 @@ function curl.exe {
             else:
                 self.assertEqual(Path(result.stdout.decode("utf8").strip()), sdk)
 
+    @unittest.skipUnless(PS, "Windows emulator")
+    def test_emulator_download_rejects_bad_image(self):
+        for script in ("archive-tools.ps1", "get-emulator-image.ps1"):
+            shutil.copy2(TOOLS / script, self.scripts / script)
+        # A valid ZIP with the right directory structure still needs the pinned digest.
+        with ZipFile(self.root / "test.zip", "w") as package:
+            package.writestr("x86_64/system.img", b"truncated SDK image")
+        mock = self.root / "test.ps1"
+        mock.write_text(r"""
+$ErrorActionPreference = 'Stop'
+function curl.exe {
+    $global:LASTEXITCODE = 0
+    if ($args[-3] -ne '-o') { throw 'Unexpected download request' }
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'test.zip'), $args[-2])
+}
+& (Join-Path $PSScriptRoot 'tools\get-emulator-image.ps1')
+""", encoding="ascii")
+        result = subprocess.run([PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", mock],
+                                capture_output=True, timeout=60)
+        self.assertNotEqual(result.returncode, 0)
+        self.assertIn(b"SHA-256 mismatch", result.stderr)
+        root = self.root / "pc/build/android-emu"
+        self.assertFalse(list(root.glob(".download-*")))
+        self.assertFalse(list(root.rglob("system.img")))
+
+    @unittest.skipUnless(PS, "Windows emulator")
+    def test_emulator_ownership(self):
+        avd = self.root / "avd" / "wcam31.avd"
+        avd.mkdir(parents=True)
+        image = avd / "userdata-qemu.img"
+        image.write_bytes(b"preserve existing data")
+        marker = self.root / "stopped"
+        # Mock the AVD path and console. No real emulator, SDK, or ADB server.
+        (self.scripts / "android-tools.ps1").write_text(r"""
+param([string]$Tool)
+if ($Tool -eq 'link') { return $env:TEST_ROOT }
+if ($Tool -eq 'adb') { return (Join-Path $PSScriptRoot 'mock-adb.ps1') }
+throw 'Unexpected tool'
+""", encoding="ascii")
+        (self.scripts / "mock-adb.ps1").write_text(r"""
+switch ($args -join ' ') {
+    '-s emulator-5564 emu avd path' { $env:TEST_AVD; 'OK'; exit 0 }
+    '-s emulator-5564 emu kill' {
+        [IO.File]::WriteAllText((Join-Path $env:TEST_ROOT 'stopped'), 'yes')
+        exit 0
+    }
+    default { throw 'Unexpected console command' }
+}
+""", encoding="ascii")
+        script = "prepare-emulator.ps1"
+        env = dict(os.environ, TEST_ROOT=str(self.root), WCAM_EMULATOR_PORT="5564",
+                   TEST_AVD=str(self.root / "another checkout" / avd.name))
+        self.run_script(script, env=env)
+        self.assertEqual(image.read_bytes(), b"preserve existing data")
+        self.run_script(script, "-Stop", env=env, success=False)
+        self.assertFalse(marker.exists())
+        env["TEST_AVD"] = str(avd)
+        self.run_script(script, "-Stop", env=env)
+        self.assertEqual(marker.read_bytes(), b"yes")
+
     def test_filename(self):
         for invalid in ("..", ".", "dir\\file.mp4", "dir/file.mp4", "name:stream", "bad\nheader", ""):
             with self.assertRaises(ValueError):

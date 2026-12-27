@@ -5,7 +5,9 @@ function Get-WirelessCamSha256([string]$File) {
     $hash = [Security.Cryptography.SHA256]::Create()
     $stream = $null
     try {
-        $stream = [IO.File]::OpenRead($File)
+        # Avoid thousands of tiny remote reads when the checkout lives on a slow drive.
+        $stream = [IO.FileStream]::new($File, [IO.FileMode]::Open, [IO.FileAccess]::Read,
+            [IO.FileShare]::Read, 1MB, [IO.FileOptions]::SequentialScan)
         return [BitConverter]::ToString($hash.ComputeHash($stream)).Replace('-', '')
     } finally {
         if ($stream) { $stream.Dispose() }

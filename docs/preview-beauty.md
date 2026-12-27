@@ -124,14 +124,23 @@ adb shell am instrument -w -r -e face true com.mg.wirelesscam.faceqa.test/com.mg
 
 ### 模拟器肤质和编码检查
 
-以下图像测试使用隔离的、未授予录音权限的 Android 模拟器。以 emulator-5582 为例，确认这是测试用的虚拟设备，再安装本地构建的两个 APK。测试代码只在 androidTest 包中。它向真实 GL 和编码器输入合成色块，读取两路 GPU 输出，再检查 H.264 预览流与录制 MP4 的解码结果、色彩响应和时间戳。
+请先启动[独立测试模拟器](development.md#android-独立模拟器)，在第二个终端确认 `$adb`、`$serial` 和设备目录。只在使用虚拟后置相机、未授予录音权限的测试模拟器上运行。下面第一条命令会切回常规包名，避免误用 `-PfaceQa` 的构建产物。
 
 ```powershell
-adb -s emulator-5582 install -r android/app/build/outputs/apk/debug/app-debug.apk
-adb -s emulator-5582 install -r android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
-python tools/check-beauty.py --serial emulator-5582
+.\tools\build-android.cmd assembleDebug assembleDebugAndroidTest
+& $adb -s $serial install -r android/app/build/outputs/apk/debug/app-debug.apk
+& $adb -s $serial install -r -t android/app/build/outputs/apk/androidTest/debug/app-debug-androidTest.apk
+& $adb -s $serial shell am instrument -w -r -e framing true com.mg.wirelesscam.test/com.mg.wirelesscam.BeautyChecks
+python tools/check-beauty.py --serial $serial
 ```
 
-测试还会检查缩小预览时的细条纹和关闭效果后的像素。若要同时检查 Camera2，请使用以 `-camera-back emulated -camera-front none -no-audio` 启动、仅含虚拟相机且未授权录音的独立测试模拟器。只在该模拟器上授予测试应用相机权限，给上述脚本追加 `--emulated-camera`。此项还检查开录后改强度、禁止切换开关、停录以及恢复直连。测试完成后可关闭该模拟器。
+第一组检查照片、画幅、方向和镜像。第二组把合成色块送入 GL 和编码器，解码 H.264 预览和 MP4 成片，比较两路颜色、缩小预览时的细条纹、时间戳和关闭效果后的像素。
+
+如需加测 Camera2，仅在确认脚本以 `-camera-back emulated -camera-front none -no-audio` 启动该模拟器后，运行以下两条命令。只授予虚拟相机权限。此项检查开录后调节强度、锁定效果开关、停止录像以及恢复直连。
+
+```powershell
+& $adb -s $serial shell pm grant com.mg.wirelesscam android.permission.CAMERA
+python tools/check-beauty.py --serial $serial --emulated-camera
+```
 
 模拟器可验证编码结果，不代表实机的热稳定性、镜头效果或 4K 帧率。真机检查应分别试原画、美颜、镜像叠加和恢复原画，并核对导入电脑后的文件。

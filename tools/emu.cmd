@@ -39,7 +39,7 @@ if not exist "%EMU%\sdk\platform-tools" mkdir "%EMU%\sdk\platform-tools"
   echo hw.lcd.height=2400
   echo hw.lcd.density=480
   echo hw.ramSize=2048
-  echo disk.dataPartition.size=4G
+  echo disk.dataPartition.size=6G
   echo hw.gpu.enabled=yes
   echo hw.gpu.mode=swiftshader_indirect
   echo hw.keyboard=yes
@@ -49,13 +49,13 @@ if not exist "%EMU%\sdk\platform-tools" mkdir "%EMU%\sdk\platform-tools"
   echo hw.audioOutput=no
   echo showDeviceFrame=no
 )
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0prepare-emulator.ps1" || exit /b 1
 set "ANDROID_SDK_ROOT=%LINK%\sdk"
 set "ANDROID_AVD_HOME=%LINK%\avd"
 set "ANDROID_HOME=%ANDROID_SDK_ROOT%"
-"%EMULATOR%" -avd wcam31 -port "%WCAM_EMULATOR_PORT%" -no-window -no-snapshot -no-boot-anim -no-audio -gpu swiftshader_indirect > "%EMU%\emu.log" 2>&1
+"%EMULATOR%" -avd wcam31 -port "%WCAM_EMULATOR_PORT%" -no-window -no-snapshot -no-boot-anim -no-audio -camera-back emulated -camera-front none -no-metrics -gpu swiftshader_indirect > "%EMU%\emu.log" 2>&1
 exit /b %ERRORLEVEL%
 
 :stop
-call "%~dp0android-tools.cmd" adb ADB || exit /b 1
-"%ADB%" -s "emulator-%WCAM_EMULATOR_PORT%" emu kill
+powershell.exe -NoProfile -NonInteractive -ExecutionPolicy Bypass -File "%~dp0prepare-emulator.ps1" -Stop
 exit /b %ERRORLEVEL%

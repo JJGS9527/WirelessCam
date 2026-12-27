@@ -59,6 +59,30 @@ python tools\check-panel.py
 - `check-tools.py` 只用临时目录、假令牌和回环服务器。剪辑测试创建合成视频，检查旋转、帧数、双音轨、项目恢复、导出和媒体池操作。侧栏测试如需覆盖视频播放，可将上述剪辑测试生成的 3 秒 `横屏.mp4` 通过 `--media` 传入。
 - `ui-test-all.cmd` 使用 PowerShell 7 的 `pwsh`，日志位于 `pc/build/ui-test/summary.log`。硬件相关测试请阅读脚本并选择合适的设备后单独运行。
 
+### Android 独立模拟器
+
+Windows 上需要 Android SDK 的 Emulator、Platform-Tools（包括 `mke2fs.exe`）以及可用的硬件虚拟化环境。首次下载 Android 12 x86_64 镜像并初始化 6 GiB 的数据盘，建议在项目所在分区留出 15 GiB 空间。脚本使用虚拟后置相机，关闭前置相机和音频。数据在 `pc/build/android-emu` 中，重复启动会保留已有内容。
+
+在第一个终端启动模拟器。默认控制台端口为 `5560`，如已占用，可在两个终端把 `$env:WCAM_EMULATOR_PORT` 设为相同的可用偶数端口。首次启动可能需要几分钟，日志见 `pc/build/android-emu/emu.log`。
+
+```powershell
+.\tools\emu.cmd start
+```
+
+在第二个终端确认设备名、目录和开机状态。最后一行返回 `1` 后，按[模拟器图像测试](preview-beauty.md#模拟器肤质和编码检查)安装应用并验证。如果设备目录与当前仓库不符，请先重新选择端口。
+
+```powershell
+$adb = & .\tools\android-tools.ps1 -Tool adb
+$port = if ($env:WCAM_EMULATOR_PORT) { $env:WCAM_EMULATOR_PORT } else { '5560' }
+$serial = "emulator-$port"
+& $adb -s $serial emu avd name
+& $adb -s $serial emu avd path
+Join-Path (& .\tools\android-tools.ps1 -Tool link) 'avd\wcam31.avd'
+& $adb -s $serial shell getprop sys.boot_completed
+```
+
+完成后运行 `.\tools\emu.cmd stop`。脚本会先核对模拟器目录，避免误关另一份项目或其他设备。
+
 ## 联机和诊断
 
 手机端显示当前 IPv4 和配对码。`wcam_client.py` 使用 `--phone`、`WCAM_PHONE` 或本地文件 `tools/.wcam_phone.txt` 选择目标。首次配对可使用 `--pin`，请在可信环境中输入，命令历史可能保留参数。令牌文件 `tools/.wcam_tokens.json` 仅供此测试工具使用，和桌面程序的配对记录分开保存。测速可用 `.\tools\speedtest.ps1 -Phone $env:WCAM_PHONE -Name 文件名`。
