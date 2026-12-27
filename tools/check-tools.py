@@ -1,4 +1,5 @@
 """Smoke tests with throwaway tokens and a loopback server. No phone or real SDK needed."""
+import hashlib
 import json
 import os
 from pathlib import Path
@@ -9,6 +10,7 @@ import tempfile
 from threading import Thread
 import unittest
 from unittest.mock import patch
+from zipfile import ZipFile
 from urllib.error import HTTPError
 
 import tool_paths
@@ -62,6 +64,46 @@ class Tools(unittest.TestCase):
         value = str(self.sdk).replace("\\", "\\\\").replace(":", "\\:")
         props.write_text(f"sdk.dir={value}\n", encoding="utf8")
         self.assertEqual(Path(self.run_script("android-tools.ps1", env=env)), exe)
+
+    @unittest.skipUnless(PS, "Windows setup")
+    def test_download_verifies_before_extracting(self):
+        # Substitute curl only inside a throwaway PowerShell process. Exercise the
+        # same checks used by CMake without a network connection or a real SDK.
+        for script in ("archive-tools.ps1", "get-ffmpeg-dev.ps1"):
+            shutil.copy2(TOOLS / script, self.scripts / script)
+        version = "9.2"
+        name = f"ffmpeg-n{version}-latest-win64-lgpl-shared-{version}"
+        archive = self.root / "test.zip"
+        with ZipFile(archive, "w") as package:
+            for item in ("include/libavcodec/avcodec.h", "lib/avcodec.lib", "bin/ffmpeg.exe"):
+                package.writestr(name + "/" + item, b"test data")
+        digest = hashlib.sha256(archive.read_bytes()).hexdigest()
+        mock = self.root / "test.ps1"
+        mock.write_text(r"""
+$ErrorActionPreference = 'Stop'
+$env:FFMPEG_DIR = $null
+function curl.exe {
+    $global:LASTEXITCODE = 0
+    if ($args[-1] -like 'https://api.github.com/*') {
+        return '{"assets":[{"name":"' + $env:ARCHIVE + '.zip","digest":"sha256:' + $env:DIGEST + '"}]}'
+    }
+    if ($args[-3] -ne '-o') { throw 'Unexpected download request' }
+    [IO.File]::Copy((Join-Path $PSScriptRoot 'test.zip'), $args[-2])
+}
+& (Join-Path $PSScriptRoot 'tools\get-ffmpeg-dev.ps1') -ForCMake
+""", encoding="ascii")
+        sdk = self.scripts / "ffmpeg" / name
+        for checksum in ("0" * 64, digest):
+            result = subprocess.run([PS, "-NoProfile", "-ExecutionPolicy", "Bypass", "-File", mock],
+                                    env=dict(os.environ, ARCHIVE=name, DIGEST=checksum),
+                                    capture_output=True, timeout=60)
+            self.assertEqual(result.returncode == 0, checksum == digest, result.stderr[:300])
+            self.assertEqual((sdk / "bin/ffmpeg.exe").is_file(), checksum == digest)
+            self.assertFalse(list(sdk.parent.glob(".download-*")))
+            if checksum != digest:
+                self.assertIn(b"SHA-256 mismatch", result.stderr)
+            else:
+                self.assertEqual(Path(result.stdout.decode("utf8").strip()), sdk)
 
     def test_filename(self):
         for invalid in ("..", ".", "dir\\file.mp4", "dir/file.mp4", "name:stream", "bad\nheader", ""):

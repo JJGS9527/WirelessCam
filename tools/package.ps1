@@ -8,7 +8,7 @@ param(
   [switch]$IncludeIOS
 )
 $ErrorActionPreference = 'Stop'
-Add-Type -AssemblyName System.IO.Compression.FileSystem
+. (Join-Path $PSScriptRoot 'archive-tools.ps1')
 $root = Split-Path $PSScriptRoot -Parent
 if (!$Destination) { $Destination = Join-Path $root 'publish' }
 $Destination = [IO.Path]::GetFullPath($Destination)
@@ -112,8 +112,8 @@ $checksums = foreach ($file in $artifacts) {
   $name = Split-Path $file -Leaf
   $output = Join-Path $Destination $name
   Copy-Item -LiteralPath $file -Destination $output -Force
-  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $output).Hash
-  if ($hash -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash) { throw "Copy failed: $output" }
+  $hash = Get-WirelessCamSha256 $output
+  if ($hash -ne (Get-WirelessCamSha256 $file)) { throw "Copy failed: $output" }
   "$hash  $name"
 }
 Set-Content -LiteralPath (Join-Path $Destination 'SHA256SUMS.txt') -Value $checksums -Encoding ascii

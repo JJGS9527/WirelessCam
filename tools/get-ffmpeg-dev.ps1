@@ -47,14 +47,31 @@ if ($sdk) { return $sdk }
 if ($NoDownload) { throw 'Set FFMPEG_DIR or run tools\get-ffmpeg-dev.ps1 before configuring CMake.' }
 
 # Only use versioned LGPL shared builds. GitHub publishes the asset hash in the release metadata.
+. (Join-Path $PSScriptRoot 'archive-tools.ps1')
 [IO.Directory]::CreateDirectory($dir) | Out-Null
 $log = Join-Path $dir 'get-ffmpeg-dev.log'
 $api = 'https://api.github.com/repos/BtbN/FFmpeg-Builds/releases/tags/latest'
-$curl = @('-q','--fail','--silent','--show-error','--location','--proto','=https','--retry','3','--connect-timeout','20')
+function Invoke-ReleaseDownload([string]$Url, [int]$Timeout, [string]$File) {
+    $options = @('-q','--fail','--silent','--show-error','--location','--proto','=https',
+                 '--connect-timeout','20','--max-time',"$Timeout")
+    if ($File) { $options += @('-o',$File) }
+    # Some Windows curl versions do not retry interrupted TLS transfers with --retry alone.
+    foreach ($attempt in 1..3) {
+        $response = & curl.exe @options $Url
+        $code = $LASTEXITCODE
+        if ($code -eq 0) { return $response }
+        if ($attempt -eq 3 -or $code -notin 5,6,7,16,18,22,28,35,52,55,56,92) {
+            throw "Release download failed (curl $code)."
+        }
+        "Retry after curl $code (attempt $attempt)" | Out-File -LiteralPath $log -Append -Encoding utf8
+        Start-Sleep -Seconds (2 * $attempt)
+    }
+}
+$zip = $null
+$temp = $null
 "Resolve $api" | Out-File -LiteralPath $log -Encoding utf8
 try {
-    $json = & curl.exe @curl --max-time 90 $api
-    if ($LASTEXITCODE -ne 0) { throw "Unable to fetch FFmpeg release metadata (curl $LASTEXITCODE)." }
+    $json = Invoke-ReleaseDownload $api 90
     $asset = ($json -join "`n" | ConvertFrom-Json).assets |
         Where-Object { $_.name -match '^ffmpeg-n(9|8)\.\d+(\.\d+)?-latest-win64-lgpl-shared-\d+(\.\d+)+\.zip$' } |
         Sort-Object { [version]($_.name.Split('-')[1].Substring(1)) } -Descending |
@@ -71,18 +88,20 @@ try {
     [IO.Directory]::CreateDirectory($temp) | Out-Null
     $zip = Join-Path $temp "$name.zip"
     "Download $url ($hash)" | Out-File -LiteralPath $log -Append -Encoding utf8
-    & curl.exe @curl --max-time 1800 -o $zip $url
-    if ($LASTEXITCODE -ne 0) { throw "FFmpeg download failed (curl $LASTEXITCODE)." }
-    if ((Get-FileHash -LiteralPath $zip -Algorithm SHA256).Hash -ne $hash) { throw 'FFmpeg SHA-256 mismatch.' }
-    Expand-Archive -LiteralPath $zip -DestinationPath $temp
+    Invoke-ReleaseDownload $url 1800 $zip
+    if ((Get-WirelessCamSha256 $zip) -ne $hash) { throw 'FFmpeg SHA-256 mismatch.' }
+    [IO.Compression.ZipFile]::ExtractToDirectory($zip, $temp)
     $extracted = Join-Path $temp $name
     if (!(Test-FFmpegSdk $extracted)) { throw 'Incomplete shared FFmpeg archive.' }
     [IO.Directory]::Move($extracted, $sdk)
-    Remove-Item -LiteralPath $zip
-    [IO.Directory]::Delete($temp)
     'DONE' | Out-File -LiteralPath $log -Append -Encoding utf8
     $sdk
 } catch {
     "FAILED: $_" | Out-File -LiteralPath $log -Append -Encoding utf8
     throw "$_ To use a local SDK, set FFMPEG_DIR to its root folder."
+} finally {
+    if ($zip -and [IO.File]::Exists($zip)) { [IO.File]::Delete($zip) }
+    if ($temp -and [IO.Directory]::Exists($temp) -and ![IO.Directory]::GetFileSystemEntries($temp).Length) {
+        [IO.Directory]::Delete($temp)
+    }
 }
