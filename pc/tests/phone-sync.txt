@@ -1,0 +1,12 @@
+# Sync check with the paired phone (run by hand through tools\phone-sync.ps1, which plays ticks
+# on the PC speaker meanwhile and measures the result): a 26 s recording, then the transfer.
+wait 6000
+key SPACE
+wait 26000
+shot 70-recording
+key SPACE
+wait 4000
+shot 71-transferring
+wait 30000
+shot 72-done
+quit

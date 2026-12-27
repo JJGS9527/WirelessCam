@@ -1,0 +1,8 @@
+# Real mode (no --demo) without a phone: the search overlay and the real PC microphone meter.
+wait 4000
+shot 40-real-searching
+click 2021 650
+wait 300
+shot 41-real-mic-list
+key ESC
+quit

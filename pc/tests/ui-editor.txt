@@ -1,0 +1,48 @@
+# Editor details: inline IME composition, word moves, undo/redo, mouse selection, Esc to finish,
+# shortcuts back after editing, tooltip, teleprompter start position, toggle and segmented.
+wait 500
+shot 20-prompt-start
+# Edit mode
+tap 直接输入或粘贴文稿
+expect draft 1
+wait 200
+key ctrl+HOME
+imecomp 5 ni'hao
+wait 200
+shot 21-composing
+ime 你好，
+type world
+key ctrl+LEFT
+key shift+ctrl+RIGHT
+wait 200
+shot 22-word-selected
+key ctrl+Z
+key ctrl+Z
+wait 200
+shot 23-undone
+key ctrl+Y
+dblclick 1300 100
+wait 200
+shot 24-dblclick-word
+drag 1250 70 1450 120
+wait 200
+shot 25-drag-select
+key ESC
+wait 300
+shot 26-after-esc
+# Shortcuts work again after leaving the editor.
+key SPACE
+wait 1200
+expect recording 1
+shot 27-recording-after-edit
+key SPACE
+# Tooltip on the record button
+move 1092 599
+wait 1100
+shot 28-tooltip
+# Exposure manual enables ISO and shutter; white balance toggle
+click 1714 428
+click 2018 428
+wait 400
+shot 29-manual-exposure
+quit

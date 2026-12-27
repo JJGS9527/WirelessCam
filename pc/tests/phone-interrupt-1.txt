@@ -1,0 +1,6 @@
+# Part 1 of the interrupted-recording check (run by hand through tools\phone-interrupt.ps1, needs
+# the phone): starts a recording; the driver kills the app 15 s into it, the phone records on.
+wait 6000
+key SPACE
+wait 60000
+quit

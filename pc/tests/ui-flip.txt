@@ -1,0 +1,18 @@
+# The 翻转 setting (control panel, 其他 section scrolled into view): pick 左右翻转; while recording
+# the format controls and 翻转 are disabled.
+wait 500
+wheel 1840 400 -10
+wait 400
+tap 预览、录出来的视频和照片都一起翻转
+wait 300
+shot 50-flip-list
+key DOWN
+key ENTER
+wait 400
+shot 51-flip-horizontal
+key SPACE
+wait 800
+shot 52-flip-recording
+key SPACE
+wait 600
+quit

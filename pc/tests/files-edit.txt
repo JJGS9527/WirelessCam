@@ -1,0 +1,67 @@
+wait 650
+expect gridView 1
+tap 切换为列表
+expect gridView 0
+# Historical manual fixture: 12.33 s AVC, HEVC and 26 s AVC clips at rows 1, 2 and 7.
+# Use tools/check-editor.py --native for a reproducible test without personal media.
+# This specific fixture runs through tools\files-edit.ps1, which
+# sets WCAM_EXPORT_TO and checks the exported file afterwards.
+wait 3000
+# The 12 s file, then the 26 s file, into the timeline.
+click 166 130
+tap 把选中的视频放到时间线的最后
+wait 2500
+expect takes 1
+expect mode 1
+expect length 12.33 0.05
+shot 01-added
+click 166 517
+tap 把选中的视频放到时间线的最后
+wait 2500
+expect takes 2
+expect length 38.6 0.1
+wait-thumbnails 12
+expect thumbnails 12
+# 6 s into the timeline (43.82 DIP per second from x 120.15): the player shows that frame.
+click 384.25 817
+wait 1500
+expect playhead 6 0.05
+shot 02-frame
+# Split there; play two seconds; pause.
+key S
+wait 300
+expect takes 3
+key SPACE
+expect playing 1
+wait-playhead 7.65
+key SPACE
+wait 300
+expect playing 0
+expect playhead 8 0.6
+# Persist the screenshot after pausing so a slow PNG write cannot extend playback.
+shot 03-paused
+# Across the join of the two files.
+click 643.5 817
+wait 1000
+key SPACE
+wait-playhead 13.2
+key SPACE
+wait 300
+shot 04-across
+# The H.265 recording (2nd row) at the end: the export re-encodes it into the first clip's H.264.
+click 166 196
+tap 把选中的视频放到时间线的最后
+wait 2500
+expect takes 4
+expect length 50.98 0.1
+key END
+key LEFT
+wait 1500
+shot 05-hevc-frame
+# Export the whole timeline.
+tap 按时间线的片段顺序和声音设置导出
+expect exporting 1
+wait-export
+expect exporting 0
+shot 06-exported
+quit

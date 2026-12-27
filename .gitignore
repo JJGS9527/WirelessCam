@@ -1,0 +1,103 @@
+# Android / Gradle
+.gradle/
+build/
+local.properties
+*.apk
+*.aab
+.kotlin/
+captures/
+.externalNativeBuild/
+.cxx/
+
+# IDE
+.idea/
+*.iml
+.vs/
+*.user
+
+# .NET
+bin/
+obj/
+publish/
+# Rust (cargo's default output folder; the CMake build uses pc/build/)
+target/
+
+# Probe output pulled from the phone
+tools/probe-output/
+
+# Local build and install logs
+android/build-android.log
+android/install.log
+
+# Downloaded FFmpeg, saved pairing tokens and test output
+tools/ffmpeg/
+tools/.wcam_tokens.json
+# Temporary desktop session files when --data-dir points into a checkout
+panel-session.json
+.session.lock
+tools/selftest-out/
+tools/.wcam_phone.txt
+tools/phone-test.log
+tools/cycle.log
+tools/speedtest.log
+__pycache__/
+# Default save folder of the PC app (recorded videos and photos)
+录制文件/
+# Local Apple development state, signing and build artifacts
+ios/**/xcuserdata/
+ios/DerivedData/
+ios/**/*.xcuserstate
+ios/**/*.mobileprovision
+ios/**/*.p12
+ios/**/*.ipa
+ios/**/*.xcarchive/
+ios/**/.DS_Store
+
+# Local signing credentials, per-machine configuration and runtime data
+.env
+.env.*
+!.env.example
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.pem
+*.key
+*.mobileprovision
+*.cer
+key.properties
+signing.properties
+keystore.properties
+*.xcuserstate
+*.log
+.wcam_*
+state.json*
+jobs.json*
+prompt.json*
+timeline.json*
+panel-session.json*
+*.wcam.bak
+*.mp4
+*.mov
+*.m4a
+*.wav
+*.h264
+*.hevc
+*.part
+*.zip
+*.7z
+.DS_Store
+Thumbs.db
+
+selftest-out/
+photomatrix-out/
+installation.json*
+*.wcam
+*.p8
+*.exe
+*.dll
+*.pdb
+*.dmp
+*.bak
+*.ipa
+*.xcarchive/

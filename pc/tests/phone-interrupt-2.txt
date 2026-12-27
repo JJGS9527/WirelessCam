@@ -1,0 +1,11 @@
+# Part 2 of the interrupted-recording check (tools\phone-interrupt.ps1): the app starts again,
+# finds the phone still recording, stops it; the take is downloaded and merged with the part of
+# the PC recording made before the app was killed (the rest: the phone's own sound as well).
+wait 8000
+shot 90-restarted
+key SPACE
+wait 4000
+shot 91-stopped
+wait 40000
+shot 92-done
+quit

@@ -1,0 +1,16 @@
+# After files-edit: the app starts again with that run's data folder (tools\files-edit.ps1)
+# and the edited timeline is there again, with its cut.
+wait-wave 2
+wait-thumbnails 10
+expect takes 4
+expect length 50.98 0.1
+expect len1 5.99 0.02
+expect in2 5.99 0.02
+expect playhead 50.944 0.005
+expect selected 4
+expect ready1 1
+expect wave2 1
+expect mode 1
+wait 1500
+shot 01-restored
+quit

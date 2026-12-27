@@ -1,0 +1,12 @@
+# A real recording with the paired phone (run by hand, needs the phone): 12 s with the PC
+# microphone, then download, lining up and merging. tools\ui-test.cmd phone-record
+wait 6000
+key SPACE
+wait 12000
+shot 70-recording
+key SPACE
+wait 4000
+shot 71-transferring
+wait 20000
+shot 72-done
+quit

@@ -1,0 +1,14 @@
+# The iPhone demo launcher must never enter real discovery or request a microphone.
+size 1440 900
+wait 750
+expect page 2
+expect cameraReady 1
+expect iphone 1
+expect frontCamera 0
+expect manualFocus 1
+expect hasTorch 1
+expect canPhoto 1
+expect recording 0
+wait 2500
+shot iphone-demo
+quit

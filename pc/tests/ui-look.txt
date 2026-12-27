@@ -1,0 +1,4 @@
+# Static look of the main window at its maximized size.
+wait 600
+shot 01-main
+quit

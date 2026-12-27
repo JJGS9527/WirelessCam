@@ -1,0 +1,6 @@
+# Recording with the teleprompter scrolling, for measuring CPU use from outside.
+wait 300
+key SPACE
+wait 7000
+key SPACE
+quit

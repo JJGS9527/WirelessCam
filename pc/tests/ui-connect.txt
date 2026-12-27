@@ -1,0 +1,57 @@
+# Connection flow with the pretend phone (--demo; pairing code 123456, address 192.0.2.227),
+# at the maximized size on a 2048x1152 DIP screen (client 2048x1081).
+wait 500
+# Disconnect from the status card in the control panel.
+tap 断开和手机的连接
+wait 400
+expect connected 0
+shot 20-disconnected
+# The phone forgot this PC: connecting asks for the pairing code.
+event {"type":"phones","phones":[{"ip":"192.0.2.227","name":"OXF-AN00","version":"0.2.0","online":true,"paired":false}]}
+wait 200
+shot 21-found-unpaired
+click 989 339
+wait 300
+expect dialog 1
+shot 22-pin-dialog
+# Space and Enter belong to the dialog now, not to recording and photos.
+type 00
+key SPACE
+type 0000
+key ENTER
+wait 700
+shot 23-pin-wrong
+type 123456
+key ENTER
+wait 700
+expect connected 1
+expect dialog 0
+shot 24-connected-again
+# Manual address: a bad one is refused in the dialog, a good one that does not answer fails.
+tap 断开和手机的连接
+wait 400
+click 818 390
+wait 300
+type 1.2.3
+key ENTER
+wait 200
+expect dialog 1
+shot 25-address-invalid
+key ctrl+A
+type 192.0.2.5
+key ENTER
+wait 900
+shot 26-address-failed
+# Nothing found yet.
+event {"type":"phones","phones":[]}
+event {"type":"connState","state":"searching","ip":"","message":""}
+wait 200
+shot 27-searching
+# Choose another microphone.
+click 2021 650
+wait 300
+shot 28-mic-list
+click 1860 733
+wait 400
+shot 29-mic-chosen
+quit

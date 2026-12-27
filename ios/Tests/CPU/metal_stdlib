@@ -1,0 +1,48 @@
+// Test-only CPU stand-in for the vector arithmetic and test-card texture.
+// Compile with Clang, using the production .metal file from the app as input.
+// This does not compile Metal bytecode or simulate the performance of an iPhone.
+#include <algorithm>
+#include <cassert>
+#include <cmath>
+#include <cstdio>
+namespace metal {
+using float2 = float __attribute__((ext_vector_type(2)));
+using float3 = float __attribute__((ext_vector_type(3)));
+using float4 = float __attribute__((ext_vector_type(4)));
+using uint2 = unsigned __attribute__((ext_vector_type(2)));
+using int3 = int __attribute__((ext_vector_type(3)));
+constexpr float2 make2(float v) { return {v, v}; }
+constexpr float2 make2(float a, float b) { return {a, b}; }
+constexpr float2 make2(uint2 p) { return {float(p.x), float(p.y)}; }
+inline float3 make3(float a, float b, float c) { return {a, b, c}; }
+inline float4 make4(float3 v, float a) { return {v.x, v.y, v.z, a}; }
+inline float dot(float2 a, float2 b) { return a.x*b.x + a.y*b.y; }
+inline float dot(float3 a, float3 b) { return a.x*b.x + a.y*b.y + a.z*b.z; }
+inline float max(float a, float b) { return std::max(a,b); }
+inline float saturate(float x) { return std::clamp(x, 0.f, 1.f); }
+inline float3 saturate(float3 v) { return {saturate(v.x),saturate(v.y),saturate(v.z)}; }
+inline float smoothstep(float a,float b,float x) { float t=saturate((x-a)/(b-a)); return t*t*(3-2*t); }
+inline float3 mix(float3 x, float3 y, float t) { return x + t*(y-x); }
+inline bool any(int3 v) { return v.x || v.y || v.z; }
+namespace coord { constexpr int pixel=0; }
+namespace address { constexpr int clamp_to_edge=1; }
+namespace filter { constexpr int linear=1; }
+enum class access { sample, write };
+struct sampler { constexpr sampler(int,int,int) {} };
+template<class T,access kind> struct texture2d {
+    unsigned w, h;
+    float4 *color;
+    unsigned get_width() const { return w; }
+    unsigned get_height() const { return h; }
+    float4 sample(sampler, float2 p) const {
+        if (color) return *color;
+        return {saturate(p.x / float(w)), saturate(p.y / float(h)), 0.0f, 1.0f};
+    }
+    void write(float4 value, uint2) { *color=value; }
+};
+}
+#define float2(...) make2(__VA_ARGS__)
+#define float3(...) make3(__VA_ARGS__)
+#define float4(...) make4(__VA_ARGS__)
+#define constant const
+#define kernel

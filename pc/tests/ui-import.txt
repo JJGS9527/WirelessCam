@@ -1,0 +1,15 @@
+# Teleprompter import through the Rust core: GBK text file, Word .docx, and an old .doc (refused).
+wait 500
+openscript-fails fixtures\old.doc
+wait 200
+shot 40-doc-refused
+openscript fixtures\稿子-gbk.txt
+wait 200
+shot 41-gbk
+openscript fixtures\稿子.docx
+wait 200
+shot 42-docx
+tap 直接输入或粘贴文稿
+wait 300
+shot 43-docx-editor
+quit

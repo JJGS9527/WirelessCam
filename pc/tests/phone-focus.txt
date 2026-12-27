@@ -1,0 +1,7 @@
+# Tap-to-focus near the top-left corner of the live view of the paired phone (run by hand, needs
+# the phone): tools\ui-test.cmd phone-focus ; then compare with the phone log ("tap focus ...").
+wait 6000
+click 450 130
+wait 1500
+shot 62-phone-focus-corner
+quit

@@ -1,0 +1,21 @@
+[package]
+name = "wcam_core"
+version = "0.1.0"
+edition = "2024"
+description = "Wireless camera PC app: core logic in Rust, called from the C++ app through a C interface"
+license = "GPL-3.0-only"
+publish = false
+
+[lib]
+# staticlib is linked into the C++ app; rlib lets `cargo test` run the unit tests.
+crate-type = ["staticlib", "rlib"]
+
+[dependencies]
+encoding_rs = "0.8.44"
+miniz_oxide = "0.9.1"
+serde_json = "1.0.157"
+tiny_http = "0.12.0"
+windows = { version = "0.101.0", features = ["Win32_Foundation", "Win32_System_Com", "Win32_System_Com_StructuredStorage", "Win32_System_Variant", "Win32_Media_Audio", "Win32_Media_KernelStreaming", "Win32_Media_Multimedia", "Win32_Devices_FunctionDiscovery", "Win32_Devices_Properties", "Win32_UI_Shell_PropertiesSystem", "Win32_System_Threading", "Win32_Security", "Win32_NetworkManagement_IpHelper", "Win32_NetworkManagement_Ndis", "Win32_Networking_WinSock", "Win32_System_Performance"] }
+
+[profile.release]
+debug = 1

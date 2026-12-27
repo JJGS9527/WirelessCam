@@ -1,0 +1,50 @@
+# Exercise the visible demo selector and new iPhone controls through real clicks.
+size 1440 900
+wait 550
+expect page 2
+expect cameraReady 1
+expect iphone 0
+aim 0.75 演示机型
+wait 400
+expect iphone 1
+expect frontCamera 0
+expect manualFocus 1
+expect hasTorch 1
+expect canPhoto 1
+shot iphone-back
+# A recording locks the camera and still capture until the stop acknowledgement.
+key SPACE
+wait 800
+expect recording 1
+expect canPhoto 0
+key ENTER
+wait 300
+expect recording 1
+expect frontCamera 0
+shot iphone-recording
+key SPACE
+wait 800
+expect recording 0
+expect canPhoto 1
+aim 0.75 切换手机前后摄像头
+wait 400
+expect frontCamera 1
+expect manualFocus 0
+expect hasTorch 0
+shot iphone-front
+aim 0.25 切换手机前后摄像头
+wait 400
+expect frontCamera 0
+expect manualFocus 1
+expect hasTorch 1
+tap 打开或收起视频美颜
+wait 250
+shot iphone-effects
+tap 打开或收起视频美颜
+wait 250
+aim 0.25 演示机型
+wait 400
+expect iphone 0
+expect manualFocus 1
+expect hasTorch 1
+shot android-restored

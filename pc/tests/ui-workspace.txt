@@ -1,0 +1,82 @@
+# Desktop pages and dock controls, using the actual buttons and keyboard at minimum size.
+size 1280 720
+wait 550
+expect page 2
+expect mode 0
+expect layout 1111
+expect timelineY 421 1
+shot 01-capture
+key DELETE
+key ctrl+D
+key S
+expect takes 2
+click 640 699
+expect page 3
+expect mode 1
+expect layout 1011
+click 117 16
+expect layout 1111
+click 46 16
+expect layout 111
+click 1244 16
+expect layout 101
+click 1159 16
+expect layout 100
+click 1217 698
+expect layout 1011
+expect snap 1
+key N
+expect snap 0
+tap 吸附到切点
+expect snap 1
+# Scrub near the 42-second marker. Turn snapping off and return to the same x.
+drag 300 469 347 469
+expect playhead 42 0.04
+key N
+drag 300 469 347 469
+# The unsnapped frame starts at floor((347-120)*189/1006*30)/30.
+expect playhead 42.633333 0.001
+key N
+drag 640 419 640 376
+expect timelineY 378 2
+shot 02-taller-timeline
+click 465 699
+expect page 1
+expect layout 1001
+tap 切换为缩略图
+expect gridView 1
+shot 03-media
+tap 切换为列表
+expect gridView 0
+key shift+3
+expect page 3
+expect timelineY 378 2
+click 1217 698
+expect timelineY 421 1
+key shift+4
+expect page 4
+expect layout 100
+shot 04-prompt
+key shift+5
+expect page 5
+expect mode 1
+expect layout 11
+shot 05-delivery
+key shift+2
+expect page 2
+expect mode 0
+key SPACE
+wait 500
+expect recording 1
+key shift+3
+expect page 2
+expect recording 1
+key SPACE
+wait 500
+expect recording 0
+key shift+3
+expect page 3
+expect layout 1011
+expect takes 3
+shot 06-edit
+quit

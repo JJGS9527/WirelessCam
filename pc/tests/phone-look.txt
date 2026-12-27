@@ -1,0 +1,8 @@
+# Live view from the paired phone (real mode with the installed app's pairing). Needs the phone on
+# the same Wi-Fi with 无线相机 open; not part of ui-test-all. Run by hand: tools\ui-test.cmd phone-look
+wait 7000
+shot 60-phone-live
+click 818 314
+wait 1500
+shot 61-phone-focus
+quit

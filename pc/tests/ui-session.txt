@@ -1,0 +1,52 @@
+# A live take, blocked edits during capture, undo after Stop, and modal isolation.
+wait 650
+expect takes 2
+expect cameraReady 1
+key SPACE
+wait 450
+expect recording 1
+expect promptPlaying 1
+expect takes 3
+key M
+expect markers 4
+expect dialog 0
+expect recording 1
+key ctrl+Z
+key DELETE
+key S
+expect takes 3
+expect recording 1
+wait 350
+shot 01-recording
+key SPACE
+wait 300
+expect recording 0
+expect promptPlaying 0
+expect takes 3
+expect markers 4
+key ctrl+Z
+expect takes 2
+expect markers 3
+key ctrl+Y
+expect takes 3
+expect markers 4
+key F1
+expect dialog 1
+key DELETE
+expect takes 3
+shot 02-shortcuts
+key ESC
+expect dialog 0
+size 1280 720
+wait 400
+key F1
+expect dialog 1
+shot 03-shortcuts-small
+key ESC
+event {"type":"connected","ip":"127.0.0.1","device":{"model":"测试手机","app":"0.2.2"},"cameraError":"相机正被占用，关闭其他相机应用后重新连接"}
+expect cameraReady 0
+key SPACE
+expect recording 0
+expect takes 3
+shot 04-camera-unavailable
+quit

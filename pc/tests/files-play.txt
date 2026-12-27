@@ -1,0 +1,15 @@
+wait 650
+expect gridView 1
+tap 切换为列表
+expect gridView 0
+# CPU while the timeline plays a 4K recording (tools\cpu-check.ps1 files-play -Delay 7 -Seconds 6).
+# Needs a 26 s 4K test clip at row 7. Keep the test library separate from personal media.
+wait 2500
+click 166 517
+tap 把选中的视频放到时间线的最后
+wait 2000
+key SPACE
+wait 15000
+expect playing 1
+shot 01-playing
+quit

@@ -1,0 +1,24 @@
+# Use the same logical controls on smaller high-DPI laptops.
+size 1280 720
+wait 600
+shot 30-small
+size 1024 576
+click 640 699
+expect page 3
+expect timelineY 421 1
+shot 31-compact
+size 960 540
+click 465 699
+expect page 1
+expect layout 1001
+key shift+3
+click 46 16
+expect layout 11
+key F1
+expect dialog 1
+shot 32-compact-help
+key ESC
+size 1280 720
+click 46 16
+expect layout 1011
+quit

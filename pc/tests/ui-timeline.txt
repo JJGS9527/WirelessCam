@@ -1,0 +1,108 @@
+# At standard 2048x1081 DIP. Start from live view and enter the editor by clicking a take.
+wait 600
+# x=120 + (1700/189)*60.015, halfway into the frame that starts at 60.
+click 659.82 817
+expect mode 1
+expect playhead 60 0.001
+expect markers 3
+# Named marker. Dialog must own the keyboard.
+key M
+expect dialog 1
+ime 测试切点
+key ENTER
+expect dialog 0
+expect markers 4
+key S
+expect markers 4
+expect takes 3
+expect selected 2
+key ctrl+RIGHT
+expect playhead 65 0.001
+key ctrl+LEFT
+expect playhead 60 0.04
+key M
+key ctrl+A
+key BACK
+key ENTER
+expect markers 3
+key ctrl+Z
+expect markers 4
+key ctrl+D
+expect takes 4
+expect selected 3
+expect markers 7
+expect playhead 180 0.05
+key ctrl+Z
+expect markers 4
+expect selected 2
+expect playhead 60 0.04
+# Time parser, cancel and jump to exact point. Ripple trimming either end.
+key ctrl+G
+type 00:60.00
+key ENTER
+expect dialog 1
+key ctrl+A
+type 01:41.50
+key ENTER
+expect dialog 0
+expect playhead 101.5 0.001
+key Q
+expect in2 101.5 0.001
+expect len2 78.5 0.001
+expect markers 2
+key ctrl+Z
+expect playhead 101.5 0.001
+key W
+expect len2 41.5 0.001
+expect markers 3
+key ctrl+Z
+key HOME
+key S
+expect takes 3
+shot 01-origin
+# Drag the pentagon by its left shoulder, including the portion left of the track origin.
+drag 116 678 475.79 678
+expect playhead 40 0.04
+key END
+key S
+expect takes 3
+key LEFT
+expect playhead 188.96667 0.001
+key RIGHT
+expect playhead 189 0.001
+key shift+LEFT
+expect playhead 188 0.001
+key shift+RIGHT
+expect playhead 189 0.001
+# Fit and check an aborted trim. The edit must not use an undo entry.
+key ctrl+0
+down 657.6 817
+move 567.65 817
+expect len1 50 0.1
+key ESC
+up 567.65 817
+expect len1 60 0.05
+expect playhead 189 0.01
+key ctrl+Z
+expect takes 2
+key ctrl+Y
+expect takes 3
+# High magnification, return home and jump to next marker. Pan by the scroll thumb.
+wheel 642 816 8 ctrl
+wheel 642 816 4 ctrl
+key HOME
+key ctrl+RIGHT
+expect playhead 42 0.001
+shot 02-zoom
+drag 534 1024 1450 1024
+key ctrl+0
+shot 03-fit
+# The selection is always in the current file filter.
+click 126 81
+expect selectedFile 3
+click 80 81
+expect selectedFile 1
+size 1280 720
+wait 400
+shot 04-small
+quit

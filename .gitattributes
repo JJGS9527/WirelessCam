@@ -1,0 +1,19 @@
+* text=auto
+android/gradlew text eol=lf
+*.bat text eol=crlf
+*.cmd text eol=crlf
+ios/*.sh text eol=lf
+ios/**/*.swift text eol=lf
+ios/**/*.metal text eol=lf
+ios/**/*.pbxproj text eol=lf
+ios/**/*.xcscheme text eol=lf
+LICENSE text eol=lf
+*.tflite binary
+*.docx binary
+*.jar binary
+*.png binary
+*.jpg binary
+pc/tests/fixtures/* binary
+*.ps1 text eol=crlf
+*.svg text eol=lf
+*.md text eol=lf

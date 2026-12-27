@@ -1,0 +1,48 @@
+<!doctype html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="referrer" content="no-referrer">
+<title>无线相机</title>
+<link rel="stylesheet" href="/panel.css">
+<script src="/panel.js" defer></script>
+</head>
+<body>
+<header>
+  <svg class="mark" viewBox="0 0 24 24" aria-hidden="true"><rect x="2" y="7" width="15" height="13" rx="3"/><circle cx="9.5" cy="13.5" r="3.3"/><path d="M5 7V5h4v2M17 4c2.2 0 4 1.8 4 4M17 1c3.4 0 6 2.6 6 6"/></svg>
+  <strong>无线相机</strong>
+  <span id="health"></span>
+  <select id="mode" title="选择工作模式" aria-label="工作模式" disabled>
+    <option value="offline">离线剪辑</option>
+    <option value="live">联机拍摄</option>
+    <option value="demo">演示工程</option>
+  </select>
+  <span id="status" role="status">正在连接</span>
+  <span id="fps" hidden title="侧栏每秒显示的不同视频帧数，不代表录制文件的帧率"></span>
+  <div class="space"></div>
+  <button id="scale" title="切换适应窗口或原始大小" disabled>适应窗口</button>
+  <button id="desk" title="将当前工程切换到独立桌面窗口" disabled>
+    <svg viewBox="0 0 24 24"><rect x="2.5" y="4" width="19" height="13" rx="1.5"/><path d="M12 17v3M7 20h10"/></svg><span>桌面窗口</span>
+  </button>
+  <button id="quit" title="保存并退出无线相机" aria-label="保存并退出无线相机" disabled>
+    <svg viewBox="0 0 24 24"><path d="M12 3v8M7.5 5.6a8 8 0 1 0 9 0"/></svg>
+  </button>
+</header>
+<main id="stage">
+  <canvas id="screen" width="1" height="1" tabindex="0" aria-label="无线相机工作区，左侧提词器，右侧预览、素材库和控制面板，下方时间线"></canvas>
+  <textarea id="ime" autocomplete="off" aria-label="无线相机文字输入" spellcheck="false"></textarea>
+  <section id="cover">
+    <div class="card"><h1 id="title">正在连接无线相机</h1><p id="detail">正在读取本机桌面程序的画面。</p>
+    <button class="primary" id="retry" hidden>重新连接</button></div>
+  </section>
+  <div id="note" role="alert" hidden></div>
+</main>
+<dialog id="ask">
+  <h1></h1>
+  <p></p>
+  <form method="dialog"><button value="no" autofocus>取消</button><button class="primary" value="yes"></button></form>
+</dialog>
+</body>
+</html>

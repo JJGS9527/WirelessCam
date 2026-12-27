@@ -1,0 +1,3 @@
+# Sits still for a while so the CPU use of an idle window can be measured from outside.
+wait 7000
+quit

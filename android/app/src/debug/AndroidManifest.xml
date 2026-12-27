@@ -1,0 +1,12 @@
+<?xml version="1.0" encoding="utf-8"?>
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
+    <application>
+        <!-- Diagnostic activity is available to adb shell only in debug builds. -->
+        <activity
+            android:name=".probe.ProbeActivity"
+            android:configChanges="orientation|screenSize|screenLayout|smallestScreenSize|keyboardHidden|uiMode|density"
+            android:exported="true"
+            android:label="@string/probe_name"
+            android:permission="android.permission.DUMP" />
+    </application>
+</manifest>

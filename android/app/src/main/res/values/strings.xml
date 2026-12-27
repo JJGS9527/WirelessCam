@@ -1,0 +1,8 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="app_name">无线相机</string>
+    <string name="probe_name">相机能力检测</string>
+    <string name="channel_name">无线相机运行状态</string>
+    <string name="notification_title">无线相机运行中</string>
+    <string name="notification_text">电脑可以连接这台手机，控制拍照和录像</string>
+</resources>

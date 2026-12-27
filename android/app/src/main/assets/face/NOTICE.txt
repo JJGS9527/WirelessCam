@@ -1,0 +1,7 @@
+Face detection and face mesh models from Google MediaPipe, unmodified.
+Copyright Google LLC / The MediaPipe Authors. Apache License 2.0, see LICENSE.txt.
+https://storage.googleapis.com/mediapipe-assets/face_detection_short_range.tflite
+https://storage.googleapis.com/mediapipe-assets/face_landmark.tflite
+
+On-device inference uses Google AI Edge LiteRT (Apache License 2.0).
+https://github.com/google-ai-edge/LiteRT

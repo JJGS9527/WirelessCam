@@ -1,0 +1,1270 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+
+<head>
+  <meta charset="utf-8">
+  <title>无线相机 · 电脑端界面草图</title>
+  <style>
+    :root {
+      --bg: #17181b;
+      --panel: #222429;
+      --panel2: #2b2e34;
+      --line: #363a41;
+      --text: #dcdfe4;
+      --dim: #8a909a;
+      --accent: #3d8bfd;
+      --rec: #e5484d;
+      --ok: #3fb950;
+      --warn: #d29922;
+      --clip: #2f5f9e;
+      --clip2: #3b4f6e;
+    }
+
+    * {
+      box-sizing: border-box;
+    }
+
+    html,
+    body {
+      margin: 0;
+      height: 100%;
+      background: var(--bg);
+      color: var(--text);
+      font: 13px "Microsoft YaHei UI", "Microsoft YaHei", "PingFang SC", sans-serif;
+      overflow: hidden;
+    }
+
+    .win {
+      display: grid;
+      grid-template-rows: 30px 1fr;
+      height: 100vh;
+    }
+
+    .titlebar {
+      display: flex;
+      align-items: center;
+      padding: 0 12px;
+      background: #101114;
+      border-bottom: 1px solid var(--line);
+      gap: 10px;
+    }
+
+    .titlebar .t {
+      font-weight: 600;
+    }
+
+    .titlebar .s {
+      color: var(--dim);
+      font-size: 12px;
+    }
+
+    .titlebar .sp {
+      flex: 1;
+    }
+
+    .titlebar .wbtn {
+      width: 28px;
+      text-align: center;
+      color: var(--dim);
+    }
+
+    .main {
+      display: grid;
+      grid-template-rows: 6fr 4fr;
+      gap: 4px;
+      padding: 4px;
+      min-height: 0;
+    }
+
+    .top {
+      display: grid;
+      grid-template-columns: 2fr 4fr 2fr 2fr;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    .bottom {
+      display: grid;
+      grid-template-columns: 9fr 1fr;
+      gap: 4px;
+      min-height: 0;
+    }
+
+    .panel {
+      background: var(--panel);
+      border: 1px solid var(--line);
+      border-radius: 6px;
+      display: flex;
+      flex-direction: column;
+      min-width: 0;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .hdr {
+      height: 34px;
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      padding: 0 10px;
+      border-bottom: 1px solid var(--line);
+    }
+
+    .hdr .n {
+      width: 18px;
+      height: 18px;
+      border-radius: 50%;
+      background: var(--panel2);
+      color: var(--dim);
+      font-size: 11px;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .hdr .ttl {
+      font-weight: 600;
+      white-space: nowrap;
+    }
+
+    .sp {
+      flex: 1;
+    }
+
+    .body {
+      flex: 1;
+      min-height: 0;
+      overflow: hidden;
+    }
+
+    .btn {
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      color: var(--text);
+      border-radius: 4px;
+      padding: 3px 9px;
+      font: inherit;
+      font-size: 12px;
+      white-space: nowrap;
+      cursor: pointer;
+    }
+
+    .btn.ic {
+      padding: 3px 7px;
+    }
+
+    .btn.on {
+      background: var(--accent);
+      border-color: var(--accent);
+      color: #fff;
+    }
+
+    .seg {
+      display: inline-flex;
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .seg span {
+      padding: 3px 10px;
+      font-size: 12px;
+      background: var(--panel2);
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .seg span+span {
+      border-left: 1px solid var(--line);
+    }
+
+    .seg span.on {
+      background: var(--accent);
+      color: #fff;
+    }
+
+    .dim {
+      color: var(--dim);
+    }
+
+    .small {
+      font-size: 12px;
+    }
+
+    /* 1 files */
+    .tabs {
+      display: flex;
+      gap: 2px;
+      padding: 6px 8px 0;
+      flex: none;
+    }
+
+    .tab {
+      padding: 3px 10px;
+      border-radius: 4px 4px 0 0;
+      color: var(--dim);
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .tab.on {
+      background: var(--panel2);
+      color: var(--text);
+    }
+
+    .list {
+      padding: 6px;
+      overflow-y: auto;
+    }
+
+    .item {
+      display: flex;
+      gap: 8px;
+      padding: 6px;
+      border-radius: 5px;
+      margin-bottom: 4px;
+      background: #262930;
+      cursor: pointer;
+    }
+
+    .item.sel {
+      outline: 1px solid var(--accent);
+      background: #23304a;
+    }
+
+    .thumb {
+      width: 64px;
+      height: 36px;
+      border-radius: 3px;
+      flex: none;
+      display: grid;
+      place-items: center;
+      font-size: 12px;
+      color: #cfd6e4;
+      background: linear-gradient(135deg, #46505f, #262b33);
+    }
+
+    .thumb.photo {
+      background: linear-gradient(135deg, #5a5240, #2b2a26);
+    }
+
+    .meta {
+      min-width: 0;
+      flex: 1;
+    }
+
+    .meta .name {
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meta .sub {
+      color: var(--dim);
+      font-size: 11px;
+      margin-top: 1px;
+    }
+
+    .badge {
+      display: inline-block;
+      font-size: 11px;
+      padding: 0 6px;
+      border-radius: 3px;
+      margin-top: 3px;
+    }
+
+    .badge.ok {
+      background: #1f3b27;
+      color: #7ee28f;
+    }
+
+    .badge.busy {
+      background: #3b3220;
+      color: #e9c46a;
+    }
+
+    .badge.rec {
+      background: #45201f;
+      color: #ff8a8a;
+    }
+
+    .prog {
+      height: 3px;
+      background: #3a3d43;
+      border-radius: 2px;
+      margin-top: 4px;
+      overflow: hidden;
+    }
+
+    .prog i {
+      display: block;
+      height: 100%;
+      background: var(--warn);
+    }
+
+    .foot {
+      flex: none;
+      border-top: 1px solid var(--line);
+      padding: 6px 10px;
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    /* 2 preview */
+    .pv {
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 8px;
+    }
+
+    .screen {
+      position: relative;
+      flex: 1;
+      min-height: 0;
+      background: #000;
+      border-radius: 4px;
+      display: grid;
+      place-items: center;
+      overflow: hidden;
+    }
+
+    .frame {
+      position: relative;
+      height: 100%;
+      max-width: 100%;
+      aspect-ratio: 16 / 9;
+      overflow: hidden;
+      background: radial-gradient(120% 90% at 50% 30%, #4b5566 0%, #2a3039 55%, #171a1f 100%);
+    }
+
+    .person {
+      position: absolute;
+      left: 50%;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: 34%;
+      height: 78%;
+    }
+
+    .person::before {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 0;
+      width: 34%;
+      aspect-ratio: 1;
+      transform: translateX(-50%);
+      border-radius: 50%;
+      background: #1c2027;
+    }
+
+    .person::after {
+      content: "";
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 58%;
+      border-radius: 48% 48% 0 0;
+      background: #1c2027;
+    }
+
+    .grid3 {
+      position: absolute;
+      inset: 0;
+      pointer-events: none;
+      background-image: linear-gradient(to right, transparent 33.2%, rgba(255, 255, 255, .18) 33.3%, transparent 33.4%, transparent 66.6%, rgba(255, 255, 255, .18) 66.7%, transparent 66.8%),
+        linear-gradient(to bottom, transparent 33.2%, rgba(255, 255, 255, .18) 33.3%, transparent 33.4%, transparent 66.6%, rgba(255, 255, 255, .18) 66.7%, transparent 66.8%);
+    }
+
+    .ov {
+      position: absolute;
+      font-size: 12px;
+      padding: 2px 8px;
+      border-radius: 4px;
+      background: rgba(0, 0, 0, .55);
+      white-space: nowrap;
+    }
+
+    .ov.rec {
+      left: 10px;
+      top: 10px;
+      color: #fff;
+    }
+
+    .ov.rec b {
+      color: var(--rec);
+    }
+
+    .ov.info {
+      right: 10px;
+      top: 10px;
+      color: #dfe6f0;
+    }
+
+    .ov.hint {
+      left: 10px;
+      bottom: 10px;
+      color: #c9d1dc;
+    }
+
+    .ov.tl {
+      left: 10px;
+      bottom: 10px;
+      color: #fff;
+    }
+
+    .focus {
+      position: absolute;
+      left: 46%;
+      top: 22%;
+      width: 13%;
+      aspect-ratio: 1;
+      border: 2px solid #ffd60a;
+      border-radius: 3px;
+    }
+
+    .focus span {
+      position: absolute;
+      top: 100%;
+      left: 50%;
+      transform: translateX(-50%);
+      margin-top: 4px;
+      font-size: 11px;
+      color: #ffd60a;
+      white-space: nowrap;
+      text-shadow: 0 0 3px #000;
+    }
+
+    .bar {
+      flex: none;
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      height: 46px;
+    }
+
+    .recbtn {
+      width: 40px;
+      height: 40px;
+      border-radius: 50%;
+      border: 3px solid #d8dbe0;
+      display: grid;
+      place-items: center;
+      flex: none;
+    }
+
+    .recbtn i {
+      width: 16px;
+      height: 16px;
+      border-radius: 3px;
+      background: var(--rec);
+      display: block;
+    }
+
+    .shot {
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      border: 2px solid #d8dbe0;
+      background: #3a3e45;
+      flex: none;
+    }
+
+    .zoom {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+      flex: 1;
+      min-width: 0;
+    }
+
+    .slider {
+      position: relative;
+      height: 4px;
+      flex: 1;
+      border-radius: 2px;
+      background: #3f434b;
+      min-width: 40px;
+    }
+
+    .slider i {
+      position: absolute;
+      left: 0;
+      top: 0;
+      bottom: 0;
+      border-radius: 2px;
+      background: var(--accent);
+    }
+
+    .slider b {
+      position: absolute;
+      top: 50%;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #e6e9ee;
+      transform: translate(-50%, -50%);
+    }
+
+    .kbd {
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+    }
+
+    .hide {
+      display: none !important;
+    }
+
+    /* 3 teleprompter */
+    .tp {
+      position: relative;
+      padding: 14px 14px 0;
+      overflow: hidden;
+    }
+
+    .tp p {
+      margin: 0 0 14px;
+      font-size: 21px;
+      line-height: 1.55;
+      color: #9aa1ab;
+    }
+
+    .tp p.cur {
+      color: #fff;
+    }
+
+    .tp .readline {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 33%;
+      height: 70px;
+      border-top: 1px solid rgba(61, 139, 253, .5);
+      border-bottom: 1px solid rgba(61, 139, 253, .5);
+      background: rgba(61, 139, 253, .07);
+      pointer-events: none;
+    }
+
+    .tp .fade {
+      position: absolute;
+      left: 0;
+      right: 0;
+      bottom: 0;
+      height: 40px;
+      background: linear-gradient(transparent, var(--panel));
+    }
+
+    .tpbar {
+      flex: none;
+      border-top: 1px solid var(--line);
+      padding: 7px 8px;
+      display: flex;
+      flex-direction: column;
+      gap: 6px;
+    }
+
+    .row {
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .chk {
+      display: inline-flex;
+      align-items: center;
+      gap: 5px;
+      font-size: 12px;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .chk i {
+      width: 13px;
+      height: 13px;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      background: var(--accent);
+      display: inline-block;
+    }
+
+    /* 4 controls */
+    .cp {
+      overflow-y: auto;
+      padding: 8px 10px 12px;
+    }
+
+    .card {
+      background: #1d2a22;
+      border: 1px solid #2c4a35;
+      border-radius: 5px;
+      padding: 7px 9px;
+      margin-bottom: 8px;
+    }
+
+    .card .a {
+      color: #7ee28f;
+      font-weight: 600;
+    }
+
+    .card .b {
+      color: var(--dim);
+      font-size: 11px;
+      margin-top: 2px;
+    }
+
+    .sec {
+      margin: 10px 0 4px;
+      font-size: 12px;
+      color: var(--dim);
+      display: flex;
+      align-items: center;
+      gap: 6px;
+    }
+
+    .sec::after {
+      content: "";
+      flex: 1;
+      height: 1px;
+      background: var(--line);
+    }
+
+    .kv {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+      margin: 5px 0;
+    }
+
+    .kv .k {
+      width: 56px;
+      flex: none;
+      color: var(--dim);
+      font-size: 12px;
+    }
+
+    .kv .v {
+      flex: 1;
+      min-width: 0;
+    }
+
+    .dd {
+      display: flex;
+      justify-content: space-between;
+      background: var(--panel2);
+      border: 1px solid var(--line);
+      border-radius: 4px;
+      padding: 3px 8px;
+      font-size: 12px;
+    }
+
+    .dd::after {
+      content: "▾";
+      color: var(--dim);
+    }
+
+    .val {
+      width: 50px;
+      text-align: right;
+      font-size: 12px;
+      color: var(--text);
+      flex: none;
+    }
+
+    .tog {
+      width: 30px;
+      height: 16px;
+      border-radius: 8px;
+      background: #454a52;
+      position: relative;
+      flex: none;
+    }
+
+    .tog::after {
+      content: "";
+      position: absolute;
+      left: 2px;
+      top: 2px;
+      width: 12px;
+      height: 12px;
+      border-radius: 50%;
+      background: #cfd3da;
+    }
+
+    .tog.on {
+      background: var(--accent);
+    }
+
+    .tog.on::after {
+      left: 16px;
+      background: #fff;
+    }
+
+    .disabled {
+      opacity: .45;
+    }
+
+    /* 5 timeline */
+    .tlbody {
+      position: relative;
+      display: grid;
+      grid-template-columns: 116px 1fr;
+      grid-template-rows: 26px 1fr;
+      overflow: hidden;
+    }
+
+    .corner {
+      border-bottom: 1px solid var(--line);
+      border-right: 1px solid var(--line);
+    }
+
+    .ruler {
+      position: relative;
+      border-bottom: 1px solid var(--line);
+      overflow: hidden;
+    }
+
+    .ruler .tick {
+      position: absolute;
+      bottom: 0;
+      width: 1px;
+      background: #4a4f57;
+    }
+
+    .ruler .lab {
+      position: absolute;
+      top: 3px;
+      font-size: 10px;
+      color: var(--dim);
+      transform: translateX(3px);
+    }
+
+    .heads {
+      border-right: 1px solid var(--line);
+      display: flex;
+      flex-direction: column;
+    }
+
+    .heads div {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      padding: 0 10px;
+      font-size: 12px;
+      color: var(--dim);
+      border-bottom: 1px solid #2c2f35;
+    }
+
+    .lanes {
+      position: relative;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .lane {
+      position: relative;
+      flex: 1;
+      border-bottom: 1px solid #2c2f35;
+    }
+
+    .clip {
+      position: absolute;
+      top: 6px;
+      bottom: 6px;
+      border-radius: 4px;
+      overflow: hidden;
+    }
+
+    .clip.v {
+      background: var(--clip);
+      border: 1px solid #4f86cf;
+      display: flex;
+    }
+
+    .clip.v.live {
+      background: #5a2a2c;
+      border-color: var(--rec);
+    }
+
+    .clip.v .lbl {
+      position: absolute;
+      left: 6px;
+      top: 3px;
+      font-size: 11px;
+      color: #fff;
+      text-shadow: 0 0 3px #000;
+      white-space: nowrap;
+      z-index: 1;
+    }
+
+    .clip.v .th {
+      flex: none;
+      width: 64px;
+      height: 100%;
+      border-right: 1px solid rgba(0, 0, 0, .35);
+      background: linear-gradient(135deg, #59667a, #2c3440);
+      opacity: .55;
+    }
+
+    .clip.a {
+      background: #1f3a2c;
+      border: 1px solid #2f6a4a;
+    }
+
+    .clip.a.phone {
+      background: #2a2d33;
+      border-color: #444a53;
+    }
+
+    .clip.a.live {
+      border-color: var(--rec);
+    }
+
+    .clip svg {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+    }
+
+    .mk {
+      position: absolute;
+      top: 4px;
+      transform: translateX(-50%);
+      font-size: 11px;
+      padding: 1px 6px;
+      border-radius: 3px;
+      background: #3a3320;
+      color: #f0cf7a;
+      white-space: nowrap;
+    }
+
+    .mk::after {
+      content: "";
+      position: absolute;
+      left: 50%;
+      top: 100%;
+      width: 1px;
+      height: 400px;
+      background: rgba(240, 207, 122, .25);
+    }
+
+    .playhead {
+      position: absolute;
+      top: 0;
+      bottom: 0;
+      width: 2px;
+      background: var(--rec);
+      z-index: 5;
+    }
+
+    .playhead::before {
+      content: "";
+      position: absolute;
+      top: -1px;
+      left: -6px;
+      border: 7px solid transparent;
+      border-top: 9px solid var(--rec);
+    }
+
+    /* 6 mic */
+    .mic {
+      display: flex;
+      flex-direction: column;
+      padding: 8px;
+      gap: 6px;
+      min-height: 0;
+    }
+
+    .micname {
+      font-size: 11px;
+      color: var(--dim);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .meters {
+      flex: 1;
+      display: flex;
+      gap: 6px;
+      justify-content: center;
+      min-height: 0;
+    }
+
+    .scale {
+      display: flex;
+      flex-direction: column;
+      justify-content: space-between;
+      font-size: 10px;
+      color: var(--dim);
+      text-align: right;
+      padding: 2px 0;
+    }
+
+    .meter {
+      position: relative;
+      width: 16px;
+      border-radius: 3px;
+      border: 1px solid var(--line);
+      overflow: hidden;
+      background: linear-gradient(to top, #2fa64a 0%, #2fa64a 70%, #d7b23a 84%, #e5484d 96%);
+    }
+
+    /* "i" covers the part above the current level */
+    .meter i {
+      position: absolute;
+      left: 0;
+      right: 0;
+      top: 0;
+      background: #15171a;
+    }
+
+    .meter b {
+      position: absolute;
+      left: 0;
+      right: 0;
+      height: 2px;
+      background: #ffd27a;
+    }
+
+    .db {
+      text-align: center;
+      font-size: 13px;
+      font-weight: 600;
+    }
+  </style>
+</head>
+
+<body>
+  <div class="win">
+    <div class="titlebar">
+      <span class="t">无线相机</span>
+      <span class="s">已连接：荣耀 V30（192.0.2.227）</span>
+      <span class="sp"></span>
+      <span class="wbtn">—</span><span class="wbtn">☐</span><span class="wbtn">✕</span>
+    </div>
+
+    <div class="main">
+      <div class="top">
+
+        <!-- 1 files -->
+        <div class="panel">
+          <div class="hdr"><span class="n">1</span><span class="ttl">录制文件</span><span class="sp"></span><button
+              class="btn">打开文件夹</button></div>
+          <div class="tabs"><span class="tab on">全部</span><span class="tab">视频</span><span class="tab">照片</span></div>
+          <div class="body list">
+            <div class="item">
+              <div class="thumb" style="background:linear-gradient(135deg,#6b3b3d,#2b2223)">● REC</div>
+              <div class="meta">
+                <div class="name">第 3 段（录制中）</div>
+                <div class="sub">01:23 · 4K 30 帧 · 手机上</div><span class="badge rec">录制中</span>
+              </div>
+            </div>
+            <div class="item sel">
+              <div class="thumb">▶</div>
+              <div class="meta">
+                <div class="name">20261225_163505.mp4</div>
+                <div class="sub">03:00 · 4K 30 帧 · 544 MB</div><span class="badge ok">已合成</span>
+              </div>
+            </div>
+            <div class="item">
+              <div class="thumb">▶</div>
+              <div class="meta">
+                <div class="name">20261225_162817.mp4</div>
+                <div class="sub">00:09 · 1080p 30 帧 · 16 MB</div><span class="badge busy">正在对齐声音 60%</span>
+                <div class="prog"><i style="width:60%"></i></div>
+              </div>
+            </div>
+            <div class="item">
+              <div class="thumb photo">照片</div>
+              <div class="meta">
+                <div class="name">20261225_162444.jpg</div>
+                <div class="sub">3840×2160 · 1.2 MB</div><span class="badge ok">已保存</span>
+              </div>
+            </div>
+            <div class="item">
+              <div class="thumb">▶</div>
+              <div class="meta">
+                <div class="name">20261225_162745.mp4</div>
+                <div class="sub">00:06 · 1080p 30 帧 · 11 MB</div><span class="badge busy">从手机传输 35%</span>
+                <div class="prog"><i style="width:35%"></i></div>
+              </div>
+            </div>
+            <div class="item">
+              <div class="thumb photo">照片</div>
+              <div class="meta">
+                <div class="name">20261225_161002.jpg</div>
+                <div class="sub">7296×5472 · 4.6 MB</div><span class="badge ok">已保存</span>
+              </div>
+            </div>
+          </div>
+          <div class="foot">保存到：.\录制文件</div>
+        </div>
+
+        <!-- 2 preview -->
+        <div class="panel">
+          <div class="hdr">
+            <span class="n">2</span>
+            <span class="seg" id="pvseg"><span class="on" data-m="live">投屏</span><span data-m="tl">时间线预览</span></span>
+            <span class="sp"></span>
+            <span class="dim small" id="pvinfo">1280×720 · 30 帧 · 画面延迟 0.15 秒</span>
+          </div>
+          <div class="body pv">
+            <div class="screen">
+              <div class="frame">
+                <div class="person"></div>
+                <div class="grid3"></div>
+                <div class="pv-live">
+                  <div class="ov rec"><b>●</b> REC 00:01:23</div>
+                  <div class="ov info">1x 主摄 · 4K 30 帧 · H.264</div>
+                  <div class="focus"><span>对焦已锁定</span></div>
+                  <div class="ov hint">点击画面对焦 · 双击恢复自动对焦</div>
+                </div>
+                <div class="pv-tl hide">
+                  <div class="ov info">回放：20261225_163505.mp4</div>
+                  <div class="ov tl">01:12.40 / 03:00.00</div>
+                </div>
+              </div>
+            </div>
+            <div class="bar pv-live">
+              <span class="seg"><span>0.6x</span><span class="on">1x</span><span>3x</span></span>
+              <div class="zoom"><span class="dim small">变焦</span>
+                <div class="slider"><i style="width:4%"></i><b style="left:4%"></b></div><span class="small">1.0x</span>
+              </div>
+              <div class="shot" title="拍照（回车）"></div>
+              <div class="recbtn" title="录像（空格）"><i></i></div>
+              <button class="btn on">网格</button>
+              <span class="kbd">空格 录像<br>回车 拍照</span>
+            </div>
+            <div class="bar pv-tl hide">
+              <button class="btn ic">⏮</button><button class="btn ic">◀◀</button><button
+                class="btn ic on">▶</button><button class="btn ic">▶▶</button><button class="btn ic">⏭</button>
+              <div class="zoom">
+                <div class="slider"><i style="width:40%"></i><b style="left:40%"></b></div>
+              </div>
+              <span class="small">01:12 / 03:00</span>
+              <span class="seg"><span>0.5x</span><span class="on">1x</span><span>2x</span></span>
+            </div>
+          </div>
+        </div>
+
+        <!-- 3 teleprompter -->
+        <div class="panel">
+          <div class="hdr"><span class="n">3</span><span class="ttl">提词器</span><span class="sp"></span><button
+              class="btn" title="打开 TXT 或 Word（.docx）文件">打开</button><button class="btn">编辑</button><button
+              class="btn">弹出</button></div>
+          <div class="body tp">
+            <p>大家好，欢迎来到我的频道。</p>
+            <p class="cur">今天想和大家聊一聊，怎样用一部手机拍出画质清楚、声音干净的口播视频。</p>
+            <p>很多人的问题不在画面，而在声音：手机离嘴太远，录出来空空的，还带着回声。</p>
+            <p>我的办法是用手机拍画面，用电脑上的麦克风收声，最后再把两者对齐合成。</p>
+            <p>下面我分三步讲：第一步，摆放手机……</p>
+            <div class="readline"></div>
+            <div class="fade"></div>
+          </div>
+          <div class="tpbar">
+            <div class="row"><span class="dim small">字号</span><button class="btn ic">A−</button><button
+                class="btn ic">A+</button><span class="sp"></span><button class="btn ic">⟲</button><button
+                class="btn on">▶ 滚动</button></div>
+            <div class="row"><span class="dim small">速度</span>
+              <div class="slider"><i style="width:45%"></i><b style="left:45%"></b></div><span class="small">中</span>
+            </div>
+            <div class="row"><span class="chk"><i></i>开始录像时自动滚动</span></div>
+          </div>
+        </div>
+
+        <!-- 4 controls -->
+        <div class="panel">
+          <div class="hdr"><span class="n">4</span><span class="ttl">控制面板</span><span class="sp"></span><span
+              class="seg"><span class="on">录像</span><span>拍照</span></span></div>
+          <div class="body cp">
+            <div class="card">
+              <div class="a">● 荣耀 V30 已连接</div>
+              <div class="b">电量 45% · 34°C · 剩余 5.0 GB · 延迟 4 毫秒</div>
+            </div>
+
+            <div class="sec">录像格式</div>
+            <div class="kv"><span class="k">分辨率</span>
+              <div class="v dd">3840×2160（4K）</div>
+            </div>
+            <div class="kv"><span class="k">帧率</span>
+              <div class="v dd">30 帧</div>
+            </div>
+            <div class="kv"><span class="k">编码</span>
+              <div class="v dd">H.264（兼容性好）</div>
+            </div>
+            <div class="kv"><span class="k">码率</span>
+              <div class="v dd">自动（50 Mbit/s）</div>
+            </div>
+
+            <div class="sec">对焦</div>
+            <div class="kv"><span class="seg"><span>连续</span><span class="on">点击锁定</span><span>手动</span></span></div>
+            <div class="kv disabled"><span class="k">距离</span>
+              <div class="v slider"><i style="width:15%"></i><b style="left:15%"></b></div><span class="val">1.5
+                米</span>
+            </div>
+
+            <div class="sec">曝光</div>
+            <div class="kv"><span class="seg"><span class="on">自动</span><span>手动</span></span><span
+                class="sp"></span><span class="small dim">锁定</span><span class="tog"></span></div>
+            <div class="kv"><span class="k">补偿</span>
+              <div class="v slider"><i style="width:50%"></i><b style="left:50%"></b></div><span class="val">0 EV</span>
+            </div>
+            <div class="kv disabled"><span class="k">ISO</span>
+              <div class="v slider"><i style="width:30%"></i><b style="left:30%"></b></div><span class="val">400</span>
+            </div>
+            <div class="kv disabled"><span class="k">快门</span>
+              <div class="v slider"><i style="width:40%"></i><b style="left:40%"></b></div><span class="val">1/60</span>
+            </div>
+
+            <div class="sec">白平衡</div>
+            <div class="kv"><span class="k">模式</span>
+              <div class="v dd">自动</div><span class="small dim">锁定</span><span class="tog"></span>
+            </div>
+            <div class="kv disabled"><span class="k">色温</span>
+              <div class="v slider" style="background:linear-gradient(90deg,#ff9b3d,#fff3e0,#9ec9ff)"><b
+                  style="left:33%"></b></div><span class="val">5000 K</span>
+            </div>
+
+            <div class="sec">其他</div>
+            <div class="kv"><span class="k">闪光灯</span>
+              <div class="v dd">关</div>
+            </div>
+            <div class="kv"><span class="k">常亮</span><span class="tog"></span><span class="sp"></span><span
+                class="small dim">防抖</span><span class="tog"></span></div>
+            <div class="kv"><span class="k">画面方向</span>
+              <div class="v dd">跟随手机</div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <div class="bottom">
+        <!-- 5 timeline -->
+        <div class="panel">
+          <div class="hdr">
+            <span class="n">5</span><span class="ttl">录制时间线</span>
+            <span class="dim small">本次共 3 段，04:32</span>
+            <span class="sp"></span>
+            <span class="small">01:12.40</span>
+            <button class="btn ic">−</button><button class="btn ic">+</button><button class="btn">适合窗口</button>
+          </div>
+          <div class="body tlbody">
+            <div class="corner"></div>
+            <div class="ruler" id="ruler"></div>
+            <div class="heads">
+              <div>标记</div>
+              <div>画面</div>
+              <div>电脑麦克风</div>
+              <div>手机音轨（对齐参考）</div>
+            </div>
+            <div class="lanes" id="lanes">
+              <div class="lane" id="lane-mk"></div>
+              <div class="lane" id="lane-v"></div>
+              <div class="lane" id="lane-a"></div>
+              <div class="lane" id="lane-p"></div>
+              <div class="playhead" id="playhead"></div>
+            </div>
+          </div>
+        </div>
+
+        <!-- 6 mic -->
+        <div class="panel">
+          <div class="hdr"><span class="n">6</span><span class="ttl">麦克风</span><span class="sp"></span><span
+              class="dim">⚙</span></div>
+          <div class="body mic">
+            <div class="micname">USB 麦克风（48 kHz）</div>
+            <div class="meters">
+              <div class="scale">
+                <span>0</span><span>-6</span><span>-12</span><span>-24</span><span>-36</span><span>-60</span>
+              </div>
+              <div class="meter"><i style="height:32%"></i><b style="bottom:78%"></b></div>
+              <div class="meter"><i style="height:36%"></i><b style="bottom:76%"></b></div>
+            </div>
+            <div class="db">-14 dB</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <script>
+    // Timeline: three takes, 0:00-4:32 in total; playhead at 1:12.4.
+    const total = 272;
+    const takes = [
+      { start: 0, len: 180, label: "第 1 段 03:00", live: false },
+      { start: 186, len: 9, label: "第 2 段", live: false },
+      { start: 201, len: 71, label: "第 3 段 录制中", live: true },
+    ];
+    const pct = (s) => (s / total * 100) + "%";
+    const ruler = document.getElementById("ruler");
+    for (let s = 0; s <= total; s += 10) {
+      const major = s % 30 === 0;
+      const t = document.createElement("div");
+      t.className = "tick"; t.style.left = pct(s); t.style.height = major ? "10px" : "5px";
+      ruler.appendChild(t);
+      if (major) {
+        const l = document.createElement("div");
+        l.className = "lab"; l.style.left = pct(s);
+        l.textContent = String(Math.floor(s / 60)).padStart(2, "0") + ":" + String(s % 60).padStart(2, "0");
+        ruler.appendChild(l);
+      }
+    }
+    let seed = 7;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return seed / 2147483647; };
+    function wave(el, n, scale) {
+      const svg = document.createElementNS("http://www.w3.org/2000/svg", "svg");
+      svg.setAttribute("viewBox", "0 0 " + n + " 100"); svg.setAttribute("preserveAspectRatio", "none");
+      let d = "";
+      let env = 0.3;
+      for (let i = 0; i < n; i++) {
+        env += (rnd() - 0.5) * 0.25; env = Math.max(0.05, Math.min(0.95, env));
+        const speech = (Math.floor(i / 23) % 5 === 4) ? 0.08 : 1;
+        const a = Math.max(2, env * speech * scale * (0.4 + rnd() * 0.6) * 46);
+        d += "M" + i + " " + (50 - a) + "V" + (50 + a);
+      }
+      const p = document.createElementNS("http://www.w3.org/2000/svg", "path");
+      p.setAttribute("d", d); p.setAttribute("stroke", scale > 0.6 ? "#58c482" : "#7c838e"); p.setAttribute("stroke-width", "0.8");
+      svg.appendChild(p); el.appendChild(svg);
+    }
+    for (const t of takes) {
+      const v = document.createElement("div");
+      v.className = "clip v" + (t.live ? " live" : ""); v.style.left = pct(t.start); v.style.width = pct(t.len);
+      v.innerHTML = '<span class="lbl">' + t.label + "</span>" + '<div class="th"></div>'.repeat(Math.max(1, Math.round(t.len / 9)));
+      document.getElementById("lane-v").appendChild(v);
+      for (const [lane, cls, scale] of [["lane-a", "clip a", 1], ["lane-p", "clip a phone", 0.5]]) {
+        if (t.live && lane === "lane-p") continue; // phone track arrives after the take is transferred
+        const a = document.createElement("div");
+        a.className = cls + (t.live ? " live" : ""); a.style.left = pct(t.start); a.style.width = pct(t.len);
+        wave(a, Math.max(30, Math.round(t.len * 4)), scale);
+        document.getElementById(lane).appendChild(a);
+      }
+    }
+    for (const [s, txt] of [[42, "拍照"], [65, "切换 0.6x"], [118, "ISO 800"], [230, "拍照"]]) {
+      const m = document.createElement("div");
+      m.className = "mk"; m.style.left = pct(s); m.textContent = txt;
+      document.getElementById("lane-mk").appendChild(m);
+    }
+    document.getElementById("playhead").style.left = pct(72.4);
+
+    // Preview mode switch: live view (投屏) or playback of the timeline (时间线预览).
+    function setMode(m) {
+      for (const s of document.querySelectorAll("#pvseg span")) s.classList.toggle("on", s.dataset.m === m);
+      for (const e of document.querySelectorAll(".pv-live")) e.classList.toggle("hide", m !== "live");
+      for (const e of document.querySelectorAll(".pv-tl")) e.classList.toggle("hide", m !== "tl");
+      document.getElementById("pvinfo").textContent = m === "live" ? "1280×720 · 30 帧 · 画面延迟 0.15 秒" : "原画质回放 · 3840×2160 · 电脑麦克风声音";
+    }
+    for (const s of document.querySelectorAll("#pvseg span")) s.addEventListener("click", () => setMode(s.dataset.m));
+    if (location.hash === "#timeline") setMode("tl");
+  </script>
+</body>
+
+</html>

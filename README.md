@@ -1,0 +1,124 @@
+<p align="center">
+  <img src="docs/hero.svg" width="100%" alt="WirelessCam 无线相机 · 拍摄、提词、剪辑">
+</p>
+
+<h3 align="center">把手机架好，在 Windows 上拍完、剪完一条视频。</h3>
+
+<p align="center">
+  <a href="README.en.md">English</a>　·　<a href="#快速开始">快速开始</a>　·　<a href="docs/quick-start.md">使用手册</a>　·　<a href="docs/framing.md">画质实测</a>　·　<a href="docs/development.md">开发指南</a>　·　<a href="LICENSE">GPL-3.0</a>
+</p>
+
+![WirelessCam 桌面工作区，左侧为素材库，中间是画面与提词器，右侧是相机控制，底部为双音轨时间线](docs/workspace-capture.png)
+
+**WirelessCam 无线相机**让手机负责拍摄，让电脑负责监看、提词、录音和剪辑。两端通过局域网直连。录完一条，素材传回电脑并排到时间线上。录口播时可以用电脑麦克风，也可以保留手机录下的声音。
+
+| 平台 | 当前版本 | 可用范围 |
+| :--- | :--- | :--- |
+| [Windows x64](pc/) | `0.6.4` | 联机拍摄、离线剪辑、演示模式、Codex 右侧面板 |
+| [Android 10+](android/) | `0.2.6` | Camera2 原生端，已在荣耀 V30 上实录。可用镜头、帧率与编码规格取决于设备 |
+| [iOS 16+](ios/README.md) | `0.2.6` | iPhone 源码版需 Mac 和 Xcode 构建签名。已验证 Swift 核心及 Windows 通信，尚未完成 Apple SDK 构建和真机测试 |
+
+## 从第一句到成片
+
+| 环节 | 在电脑上可以做什么 |
+| :--- | :--- |
+| **准备** | 打开 TXT 或 DOCX 提词稿，调整字号和滚动速度，选好电脑麦克风 |
+| **拍摄** | 实时监看，点击画面对焦，切镜头、调曝光，以 `0.01×` 步长微调变焦 |
+| **构图** | 自由选择 `16:9`、`9:16`、`1:1`、`4:3`、`3:4`。手机竖放也能拍横片，横放也能拍竖片 |
+| **美颜** | 在手机端处理画面，单独调整磨皮、提亮、红润、瘦脸、大眼、瘦鼻与下巴。可用选项随设备变化 |
+| **剪辑** | 用 I / O 选取范围，逐帧修剪、调整音轨、加标记，导出选中片段或整条时间线 |
+
+> **画质优先**　固定画幅时，可以居中裁满或保留完整画面。裁满会损失视野，程序不会将裁后像素放大来凑标称分辨率。例如荣耀 V30 竖放、主摄 1.00×、4K 档拍横向 16:9，实录为 **2688 × 1512**。请以监看区显示的实际尺寸为准。[看五种画幅的实测对照 →](docs/framing.md)
+
+<details>
+<summary><strong>展开查看剪辑工作区和画幅控制</strong></summary>
+
+![剪辑工作区，源片预览、时间线、片段检查器和双音轨](docs/workspace-edit.png)
+
+![方形画幅下的实际输出尺寸、变焦与构图设置](docs/framing-pc.png)
+
+</details>
+
+## 快速开始
+
+仓库提供源码。可以先在电脑上体验完整的演示工作区，再决定是否连接手机。
+
+### 1　先在 Windows 体验
+
+准备 Visual Studio 2022 或 2026 的 C++ 桌面开发工具、Windows SDK、CMake 3.28+、Ninja 和 Rust stable MSVC。在 PowerShell 中运行以下命令。
+
+```powershell
+git clone https://github.com/JJGS9527/WirelessCam.git
+cd WirelessCam
+.\tools\build-pc.cmd
+.\pc\build\RelWithDebInfo\WirelessCam.exe --demo
+```
+
+首次构建会下载并校验 FFmpeg 共享库开发包。已有本地 SDK 可设置 `FFMPEG_DIR`。[依赖配置、离线准备与日志位置](docs/development.md#ffmpeg)
+
+| 想做的事 | 启动方式 |
+| :--- | :--- |
+| 使用自己的素材剪辑，停用手机搜索和麦克风 | `WirelessCam.exe --offline` |
+| 用模拟 iPhone 查看操作界面 | `WirelessCam.exe --demo-iphone` |
+| 连接真实手机，启动监看与电脑麦克风 | `WirelessCam.exe` |
+
+### 2　连接 Android 手机
+
+安装 JDK 17+ 和 Android SDK Platform 34、Build-Tools、Platform-Tools。可通过 `ANDROID_HOME` 指向本机 SDK。打开手机 USB 调试，连接并授权电脑后，在仓库根目录运行以下命令。
+
+```powershell
+.\tools\build-android.cmd
+.\tools\install-phone.cmd
+```
+
+安装完成后就可以拔掉 USB。打开手机端，允许相机和麦克风。两端接入同一可信局域网，退出演示模式，启动 `WirelessCam.exe`，选择手机并输入六位配对码。搜不到设备时，可手动输入手机界面上的 IPv4 地址。
+
+使用 iPhone 时，请先阅读 [Xcode 安装说明](ios/README.md)和[验证范围](docs/iphone-validation.md)。配对和日常控制仍在 Windows 上完成。
+
+> [!WARNING]
+> **请先备份重要素材。** 联机模式会自动接收待传文件，下载、处理并保存成功后会请求清理手机端原件，包括重连后发现的待传文件。只想剪本地视频时请使用 `--offline`。
+>
+> **请在可信局域网使用。** 手机协议使用明文传输。不要将服务端口映射到公网，也不要公开配对码、令牌文件或侧栏会话链接。
+
+## 在 Codex 右侧拍摄
+
+<table>
+<tr>
+<td width="39%" align="center"><img src="docs/framing-compact.jpg" width="320" alt="窄侧栏里左侧提词，右侧预览、素材和相机控制，底部是时间线"></td>
+<td valign="top">
+
+**边写稿，边看镜头。** 右侧面板运行在本机，使用同一套桌面工作区。
+
+1. **提词器** 在左侧读稿和修改文案。
+2. **预览窗口** 在右上角检查取景和对焦。
+3. **素材库** 在预览下方挑选刚拍完的片段。
+4. **控制面板** 设置镜头、画幅和美颜。
+
+窗口变窄时，右侧区域自动上下排列，底部保留时间线。
+
+构建桌面端后，在项目的 Codex 对话中说“打开无线相机侧栏”，或在仓库根目录运行下面的命令。
+
+```powershell
+.\tools\open-codex-panel.ps1 -CopyLink
+```
+
+把复制的地址粘贴到 Codex 右侧浏览器。初次打开默认离线，链接只在本机当前会话有效。
+
+[宽屏布局](docs/codex-wide.jpg) · [脸型微调](docs/codex-face.jpg) · [操作说明](docs/quick-start.md#驻留在-codex-右侧)
+
+</td>
+</tr>
+</table>
+
+## 深入了解
+
+| 使用与实测 | 开发与贡献 |
+| :--- | :--- |
+| [使用手册与快捷键](docs/quick-start.md) | [构建、目录与回归测试](docs/development.md) |
+| [画幅、裁剪与真实像素](docs/framing.md) | [手机与桌面通信协议](docs/protocol.md) |
+| [预览性能与美颜](docs/preview-beauty.md) | [换机检查与数据迁移](docs/portability.md) |
+| [断线恢复和传输验证](docs/step6-workflow.md) | [贡献指南](CONTRIBUTING.md) · [报告问题](https://github.com/JJGS9527/WirelessCam/issues) |
+
+界面截图来自软件自带的演示工程。桌面端采用 C++、Win32、Direct3D 11 和 Rust，视频处理使用 FFmpeg。Android 端使用 Kotlin 与 Camera2，iPhone 工程使用 SwiftUI、AVFoundation 和 Metal。
+
+本项目原创代码使用 [GNU GPL 第 3 版（GPL-3.0-only）](LICENSE)。第三方组件、模型和测试图片保留各自许可，详见[第三方说明](THIRD_PARTY_NOTICES.md)。

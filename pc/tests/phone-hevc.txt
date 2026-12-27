@@ -1,0 +1,12 @@
+# An H.265 take with a photo taken in the middle (run by hand, needs the phone, set to H.265 at
+# 30 fps first: pc\build\diag_set.py <ip> codec=hevc). tools\ui-test.cmd phone-hevc
+wait 6000
+key SPACE
+wait 5000
+key RETURN
+wait 7000
+shot 95-recording
+key SPACE
+wait 30000
+shot 96-done
+quit

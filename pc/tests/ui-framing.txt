@@ -1,0 +1,100 @@
+# Operate the actual monitor, recording controls, ratio buttons and zoom dialog.
+size 1440 900
+wait 550
+expect page 2
+expect cameraReady 1
+expect ratio 0
+expect framing 0
+expect zoom100 100
+tap 增大变焦
+wait 180
+expect zoom100 101
+tap 增大变焦
+tap 减小变焦
+wait 300
+expect zoom100 101
+tap 输入变焦倍率
+wait 260
+expect dialog 1
+type 1.111
+key ENTER
+wait 180
+expect dialog 1
+key ctrl+A
+type 1.17
+key ENTER
+wait 260
+expect dialog 0
+expect zoom100 117
+aim 0.83 拍摄画幅
+wait 650
+expect ratio 916
+expect pose 0
+expect angle 90
+expect previewWidth 1280
+expect recordWidth 1206
+expect recordHeight 2144
+shot frame-portrait
+aim 0.73 画幅取景
+wait 370
+expect frameFit 1
+expect recordWidth 2160
+expect recordHeight 3840
+shot frame-portrait-fit
+aim 0.16 拍摄比例
+wait 450
+expect previewWidth 720
+expect previewHeight 720
+expect ratio 11
+expect angle 0
+aim 0.24 画幅取景
+wait 370
+expect frameFit 0
+expect recordWidth 2160
+expect recordHeight 2160
+shot frame-square
+aim 0.50 拍摄比例
+wait 450
+expect ratio 43
+expect angle 0
+expect previewWidth 960
+expect previewHeight 720
+shot frame-landscape43
+aim 0.84 拍摄比例
+wait 450
+expect ratio 34
+expect angle 90
+expect previewWidth 960
+shot frame-portrait34
+key SPACE
+wait 700
+expect recording 1
+expect ratio 34
+shot frame-lock
+key SPACE
+wait 750
+expect recording 0
+aim 0.75 模拟手机摆放
+wait 650
+expect pose 90
+aim 0.50 拍摄画幅
+wait 500
+expect ratio 169
+expect angle 0
+expect previewWidth 1280
+expect recordWidth 2144
+expect recordHeight 1206
+shot frame-landscape
+aim 0.16 拍摄画幅
+wait 600
+expect framing 0
+expect ratio 0
+expect angle 90
+aim 0.75 演示机型
+wait 500
+expect iphone 1
+aim 0.84 拍摄比例
+wait 700
+expect ratio 34
+expect angle 90
+shot frame-iphone

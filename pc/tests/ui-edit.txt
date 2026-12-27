@@ -1,0 +1,83 @@
+# Timeline editing with the pretend phone's sample takes (180 s and 9 s), step 5.
+# Timeline at full window size: 0 s at x 120.15, 8.95 DIP per second; picture lane at y 847.
+wait 1500
+click 525 48
+wait 300
+expect mode 1
+expect takes 2
+expect length 189
+# Click at 60 s: take 1 selected, playhead there; S splits it.
+click 659.82 817
+expect selected 1
+expect playhead 60 0.2
+key S
+wait 200
+expect takes 3
+expect len1 60 0.2
+expect len2 120 0.2
+expect selected 2
+shot 02-split
+# Delete the selected right part; undo, redo, undo.
+key DELETE
+wait 200
+expect takes 2
+expect length 69 0.2
+shot 03-deleted
+key ctrl+Z
+expect takes 3
+expect length 189 0.01
+key ctrl+Y
+expect takes 2
+key ctrl+Z
+expect takes 3
+# Cut 2 s off the start of the 9 s take (its left edge at 180 s), then 10 s off the end of take 1.
+drag 1741.05 817 1759.04 817
+wait 200
+expect in3 2 0.15
+expect len3 7 0.15
+expect length 187 0.15
+drag 657.6 817 567.65 817
+wait 200
+expect len1 50 0.15
+expect length 177 0.2
+shot 04-trimmed
+# Drag the last take (170-177 s now) to the front; then undo that.
+drag 1680 817 124 817
+wait 200
+expect len1 7 0.15
+expect len2 50 0.15
+expect len3 120 0.15
+expect selected 1
+shot 05-moved
+key ctrl+Z
+expect len1 50 0.15
+# Frame by frame (30 a second without a file): Home, three right, one left.
+key HOME
+expect playhead 0 0.001
+key RIGHT
+key RIGHT
+key RIGHT
+expect playhead 0.1 0.005
+key LEFT
+expect playhead 0.0667 0.005
+# Space plays and pauses in the timeline preview.
+key SPACE
+wait 1000
+expect playing 1
+key SPACE
+wait 100
+expect playing 0
+expect playhead 1.15 0.4
+# Clear and undo.
+tap 清空时间线
+wait 200
+expect takes 0
+shot 06-cleared
+key ctrl+Z
+expect takes 3
+# Back to the live view: space records again there.
+click 464 48
+wait 300
+expect mode 0
+shot 07-done
+quit

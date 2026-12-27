@@ -1,0 +1,4 @@
+interface:
+  display_name: "无线相机侧栏"
+  short_description: "在 Codex 右侧打开本机的提词器、预览、素材库和时间线"
+  default_prompt: "用 $wirelesscam-panel 在右侧打开无线相机桌面端。"

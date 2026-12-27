@@ -1,0 +1,24 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- Foreground of the launcher icon: a camera sending a signal. Kept inside the 66 dp safe zone. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp"
+    android:height="108dp"
+    android:viewportWidth="108"
+    android:viewportHeight="108">
+    <path
+        android:fillColor="#FFFFFFFF"
+        android:fillType="evenOdd"
+        android:pathData="M35,40h8a2,2 0,0 1,2 2v3h-12v-3a2,2 0,0 1,2 -2zM33,45h28a6,6 0,0 1,6 6v18a6,6 0,0 1,-6 6h-28a6,6 0,0 1,-6 -6v-18a6,6 0,0 1,6 -6zM37.5,60a9.5,9.5 0,1 0,19 0a9.5,9.5 0,1 0,-19 0zM42.5,60a4.5,4.5 0,1 0,9 0a4.5,4.5 0,1 0,-9 0z" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M67,38a7,7 0,0 1,7 7"
+        android:strokeWidth="3.5"
+        android:strokeColor="#FFFFFFFF"
+        android:strokeLineCap="round" />
+    <path
+        android:fillColor="#00000000"
+        android:pathData="M67,31.5a13.5,13.5 0,0 1,13.5 13.5"
+        android:strokeWidth="3.5"
+        android:strokeColor="#CCFFFFFF"
+        android:strokeLineCap="round" />
+</vector>

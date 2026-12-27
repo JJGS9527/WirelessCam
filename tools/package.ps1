@@ -1,0 +1,121 @@
+﻿# Builds local archives from an explicit list. Do not collect a whole build or settings directory.
+[CmdletBinding()]
+param(
+  [ValidateSet('RelWithDebInfo', 'Release')][string]$Configuration = 'RelWithDebInfo',
+  [string]$Destination,
+  [string]$RuntimeDir,
+  [switch]$PcOnly,
+  [switch]$IncludeIOS
+)
+$ErrorActionPreference = 'Stop'
+Add-Type -AssemblyName System.IO.Compression.FileSystem
+$root = Split-Path $PSScriptRoot -Parent
+if (!$Destination) { $Destination = Join-Path $root 'publish' }
+$Destination = [IO.Path]::GetFullPath($Destination)
+$build = Join-Path $root "pc\build\$Configuration"
+$versionText = Get-Content -LiteralPath (Join-Path $root 'pc\CMakeLists.txt') -Raw -Encoding utf8
+if ($versionText -notmatch 'project\(WirelessCam VERSION ([0-9.]+) ') { throw 'Missing PC version' }
+$version = $Matches[1]
+$release = "WirelessCam-$version-win-x64"
+$exeInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $build 'WirelessCam.exe'))
+if ($exeInfo.ProductVersion -ne $version) {
+  throw "Rebuild the desktop application before packaging. Expected $version, found $($exeInfo.ProductVersion)."
+}
+$files = @('WirelessCam.exe')
+foreach ($lib in @('avcodec','avformat','avutil','swresample','swscale')) {
+  $names = @(Get-ChildItem -LiteralPath $build -File -Filter "$lib-*.dll")
+  if ($names.Count -ne 1) { throw "Expected only one version of $lib in $build" }
+  $files += $names[0].Name
+}
+if (!$RuntimeDir) {
+  $vc = (& (Join-Path $PSScriptRoot 'vs-tools.ps1') | Where-Object { $_ -like 'VCVARS=*' }) -replace '^VCVARS=', ''
+  if (!$vc) { throw 'Pass -RuntimeDir pointing at the x64 Microsoft.VC143.CRT directory.' }
+  $vcRoot = Split-Path (Split-Path (Split-Path $vc -Parent) -Parent) -Parent
+  $versions = Get-ChildItem -LiteralPath (Join-Path $vcRoot 'Redist\MSVC') -Directory |
+    Where-Object { $_.Name -match '^\d+(\.\d+)+$' } | Sort-Object { [version]$_.Name } -Descending
+  foreach ($dir in $versions) {
+    $crt = Get-ChildItem -LiteralPath (Join-Path $dir.FullName 'x64') -Filter 'Microsoft.VC*.CRT' -Directory -ErrorAction SilentlyContinue |
+      Where-Object { Test-Path -LiteralPath (Join-Path $_.FullName 'vcruntime140_1.dll') } | Select-Object -First 1
+    if ($crt) { $RuntimeDir = $crt.FullName; break }
+  }
+}
+if (!$RuntimeDir) { throw 'Visual C++ runtime not found.' }
+$work = Join-Path $root ('pc\build\package-' + [Guid]::NewGuid().ToString('N'))
+$stage = Join-Path $work $release
+[IO.Directory]::CreateDirectory($stage) | Out-Null
+[IO.Directory]::CreateDirectory($Destination) | Out-Null
+foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $build $file) -Destination $stage }
+foreach ($file in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
+  Copy-Item -LiteralPath (Join-Path $RuntimeDir $file) -Destination $stage
+}
+$sdk = (Get-Content -LiteralPath (Join-Path $build 'ffmpeg-dir.txt') -Raw -Encoding utf8).Trim()
+$license = Join-Path $sdk 'LICENSE.txt'
+if (!(Test-Path -LiteralPath $license -PathType Leaf)) { throw 'Missing FFmpeg LICENSE.txt in the SDK used to build this app.' }
+Copy-Item -LiteralPath $license -Destination (Join-Path $stage 'FFmpeg-LICENSE.txt')
+foreach ($notice in 'LICENSE','THIRD_PARTY_NOTICES.md') {
+  Copy-Item -LiteralPath (Join-Path $root $notice) -Destination $stage
+}
+Copy-Item -LiteralPath (Join-Path $root 'docs\quick-start.md') -Destination (Join-Path $stage '使用说明.md')
+Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'open-codex-panel.ps1') -Destination $stage
+Set-Content -LiteralPath (Join-Path $stage '复制 Codex 面板地址.cmd') -Encoding ascii -Value @(
+  '@echo off',
+  'powershell -NoProfile -ExecutionPolicy Bypass -File "%~dp0open-codex-panel.ps1" -CopyLink',
+  'pause'
+)
+Set-Content -LiteralPath (Join-Path $stage '离线剪辑.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --offline'
+Set-Content -LiteralPath (Join-Path $stage '演示模式.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo'
+Set-Content -LiteralPath (Join-Path $stage 'iPhone演示.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo-iphone'
+$zip = Join-Path $work "$release.zip"
+[IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Fastest, $true, [Text.Encoding]::UTF8)
+# Test the unpacked archive at a fixed client size on all supported displays.
+$check = Join-Path $work '解压验证'
+[IO.Compression.ZipFile]::ExtractToDirectory($zip, $check, [Text.Encoding]::UTF8)
+$app = Join-Path (Join-Path $check $release) 'WirelessCam.exe'
+function Test-PackageUI([string]$ScriptName, [string]$FolderName, [string]$Mode = '--demo') {
+  $outDir = Join-Path $work $FolderName
+  [IO.Directory]::CreateDirectory($outDir) | Out-Null
+  $test = Join-Path $root "pc\tests\$ScriptName.txt"
+  & $app $Mode --data-dir (Join-Path $outDir 'data') --script $test --out $outDir | Out-Null
+  $log = Join-Path $outDir 'script.log'
+  if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^SCRIPT_DONE failures=0$' -Quiet)) {
+    throw "Packaged UI check failed. See $outDir."
+  }
+  "Test report $log"
+}
+Test-PackageUI 'ui-workspace' 'smoke'
+Test-PackageUI 'ui-framing' 'framing'
+if ($IncludeIOS) {
+  Test-PackageUI 'ui-iphone' 'iphone'
+  Test-PackageUI 'ui-iphone-launch' 'iphone-launch' '--demo-iphone'
+}
+$artifacts = @($zip)
+if (!$PcOnly) {
+  $apkDir = Join-Path $root 'android\app\build\outputs\apk\debug'
+  $apkMetadata = Get-Content -LiteralPath (Join-Path $apkDir 'output-metadata.json') -Raw -Encoding utf8 | ConvertFrom-Json
+  if ($apkMetadata.applicationId -ne 'com.mg.wirelesscam') {
+    throw 'Build the regular Android app before packaging (omit -PfaceQa).'
+  }
+  $apkInfo = $apkMetadata.elements[0]
+  $apk = Join-Path $work ("WirelessCam-" + $apkInfo.versionName + "-android-debug.apk")
+  Copy-Item -LiteralPath (Join-Path $apkDir $apkInfo.outputFile) -Destination $apk
+  $artifacts += $apk
+}
+if ($IncludeIOS) {
+  $projectCheck = Join-Path $root 'ios\Tests\check-project.py'
+  & python $projectCheck --package $work
+  if ($LASTEXITCODE -ne 0) { throw 'iOS source package check failed.' }
+  $sources = @(Get-ChildItem -LiteralPath $work -File -Filter 'WirelessCam-*-ios-source.zip')
+  if ($sources.Count -ne 1) { throw 'Expected one iOS source archive.' }
+  $artifacts += $sources[0].FullName
+}
+$checksums = foreach ($file in $artifacts) {
+  $name = Split-Path $file -Leaf
+  $output = Join-Path $Destination $name
+  Copy-Item -LiteralPath $file -Destination $output -Force
+  $hash = (Get-FileHash -Algorithm SHA256 -LiteralPath $output).Hash
+  if ($hash -ne (Get-FileHash -Algorithm SHA256 -LiteralPath $file).Hash) { throw "Copy failed: $output" }
+  "$hash  $name"
+}
+Set-Content -LiteralPath (Join-Path $Destination 'SHA256SUMS.txt') -Value $checksums -Encoding ascii
+"Verified $Destination"
+$checksums

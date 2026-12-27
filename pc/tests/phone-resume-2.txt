@@ -1,0 +1,7 @@
+# Part 2 of the resume check (tools\phone-resume.ps1): the app starts again, takes the unfinished
+# job from jobs.json, resumes the download where it broke off and merges.
+wait 5000
+shot 81-restarted
+wait 45000
+shot 82-done
+quit

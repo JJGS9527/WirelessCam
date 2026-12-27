@@ -1,0 +1,49 @@
+wait 650
+expect gridView 1
+tap 切换为列表
+expect gridView 0
+# Existing recording with separate main & phone streams. Run with a fresh --data-dir.
+wait 1800
+click 166 130
+tap 把选中的视频放到时间线的最后
+wait-wave 1
+wait-thumbnails 10
+expect ready1 1
+expect wave1 1
+expect thumbnails 10
+expect audio1 0
+aim 0.54 所选片段的回放和导出声音
+expect audio1 1
+key ctrl+G
+type 4.2
+key ENTER
+expect playhead 4.2 0.04
+key S
+expect audio2 1
+aim 0.85 所选片段的回放和导出声音
+expect audio1 1
+expect audio2 2
+key ctrl+Z
+expect audio2 1
+key ctrl+Y
+expect audio2 2
+key M
+ime 这里静音
+key ENTER
+expect markers 1
+shot 01-tracks
+key ctrl+LEFT
+key HOME
+key SPACE
+expect playing 1
+wait-playhead 0.85
+aim 0.85 播放速度
+expect speed 2
+expect playing 1
+expect playhead 1.15 0.60
+wait-playhead 2.25
+key SPACE
+expect playing 0
+expect playhead 2.6 0.98
+shot 02-speed
+quit
