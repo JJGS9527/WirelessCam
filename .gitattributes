@@ -9,6 +9,9 @@ ios/**/*.pbxproj text eol=lf
 ios/**/*.xcscheme text eol=lf
 LICENSE text eol=lf
 *.tflite binary
+# These two texts ship inside the APK. Keep their tested bytes independent of core.autocrlf.
+android/app/src/main/assets/face/LICENSE.txt text eol=lf
+android/app/src/main/assets/face/NOTICE.txt text eol=crlf
 *.docx binary
 *.jar binary
 *.png binary
