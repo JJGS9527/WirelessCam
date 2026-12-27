@@ -649,7 +649,9 @@ key ctrl+S
 if __name__ == '__main__':
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--native', action='store_true', help='also run the WirelessCamChecks C++ integration tests')
+    parser.add_argument('--exe', type=Path, default=APP, help='path to the Windows app to test')
     options = parser.parse_args()
+    APP = options.exe.resolve(strict=True)
     work = Path(tempfile.mkdtemp(prefix='editor-', dir=BUILD))
     print('Test directory', work, flush=True)
     sources = videos(work)

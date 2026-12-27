@@ -5,6 +5,16 @@
 <h3 align="center">Frame a shot on your phone. Record, read your script and edit on Windows.</h3>
 
 <p align="center">
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@fe5bfef8d5c47e8c359cdab21a55a787a2691137/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="Download Windows x64 installer · EXE 0.6.4"></picture></a>
+  &nbsp;
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.2.6-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@fe5bfef8d5c47e8c359cdab21a55a787a2691137/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="Download for Android 10+ · APK 0.2.6"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64.zip">Portable Windows ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.4">Release notes</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/SHA256SUMS.txt">SHA-256 checksums</a>
+</p>
+
+<p align="center">
   <a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="docs/framing.md">Image quality tests</a> · <a href="docs/protocol.md">Protocol</a> · <a href="LICENSE">GPL-3.0</a>
 </p>
 
@@ -36,7 +46,16 @@
 
 ## Quick start
 
-This repository distributes source. On Windows, install Visual Studio 2022 or 2026 with the C++ desktop workload, Windows SDK, CMake 3.28+, Ninja and stable Rust for x64 MSVC. Open PowerShell.
+### Install on Windows
+
+On Windows 10 22H2 or Windows 11 (x64), run the [installer](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64-setup.exe) and open **WirelessCam Demo** from the Start menu to try the app without a phone. For the [portable ZIP](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64.zip), extract the entire folder before launching `WirelessCam.exe`.
+
+The Windows binaries are unsigned. Windows may show an unknown publisher. Download from this repository and compare `Get-FileHash` with the [SHA-256 list](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/SHA256SUMS.txt).
+
+<details>
+<summary>Developers · Build the Windows client from source</summary>
+
+Install Visual Studio 2022 or 2026 with the C++ desktop workload, Windows SDK, CMake 3.28+, Ninja and stable Rust for x64 MSVC. Open PowerShell.
 
 ```powershell
 git clone https://github.com/JJGS9527/WirelessCam.git
@@ -47,6 +66,8 @@ cd WirelessCam
 
 The first build fetches a shared FFmpeg SDK and verifies its SHA-256. Set `FFMPEG_DIR` to an extracted SDK to use a local copy. See `pc/build/build-pc.log` for diagnostics.
 
+</details>
+
 | Launch option | Purpose |
 | :--- | :--- |
 | `--demo` or `--demo-iphone` | Explore simulated controls without a phone |
@@ -55,14 +76,25 @@ The first build fetches a shared FFmpeg SDK and verifies its SHA-256. Set `FFMPE
 
 ### Pair a phone
 
-For Android, install JDK 17+, SDK Platform 34, Build-Tools and Platform-Tools. Set `ANDROID_HOME` if needed. Connect a USB debugging device and authorize your computer.
+Install the [signed APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.2.6-android.apk) on Android 10 or later. No USB connection or debugging tools are needed.
+
+**Back up pending clips first if you used a debug build.** A different signing certificate prevents an in-place update. After confirming the backup, uninstall the conflicting build, install the release APK and pair again.
+
+<details>
+<summary>Developers · Build and install the Android debug APK</summary>
+
+Install JDK 17+, SDK Platform 34, Build-Tools and Platform-Tools. Set `ANDROID_HOME` if needed. Connect a USB debugging device and authorize your computer.
 
 ```powershell
 .\tools\build-android.cmd
 .\tools\install-phone.cmd
 ```
 
-If several devices are attached, pass a serial number to `install-phone.cmd`. Grant camera and microphone access on the phone, then disconnect USB. Join the same trusted LAN, quit the demo and launch `WirelessCam.exe`. Select the phone and enter the six-digit code. You can also enter the IPv4 address displayed by the phone.
+If several devices are attached, pass a serial number to `install-phone.cmd`. Disconnect USB after installation.
+
+</details>
+
+Grant camera and microphone access on the phone. Join the same trusted LAN, quit the demo and launch `WirelessCam.exe`. Select the phone and enter the six-digit code. You can also enter the IPv4 address displayed by the phone.
 
 For iPhone, use a Mac and Xcode to sign the [native project](ios/README.md). The desktop controller stays on Windows. [Verification status](docs/iphone-validation.md).
 
@@ -77,7 +109,7 @@ Run `.\tools\open-codex-panel.ps1 -CopyLink` after building the desktop app. Pas
 
 ## Development
 
-The Windows client uses C++, Win32, Direct3D 11, Rust and FFmpeg. The Android app uses Kotlin and Camera2. The iOS project uses SwiftUI, AVFoundation and Metal.
+The Windows client uses C++, Win32, Direct3D 11, Rust and dynamically linked [FFmpeg](https://ffmpeg.org/) libraries (LGPLv3, [matching source and configuration](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/FFmpeg-9.1-97bfcd7fe3-source.zip)). The Android app uses Kotlin and Camera2. The iOS project uses SwiftUI, AVFoundation and Metal.
 
 See the [build and test guide](docs/development.md), [portability notes](docs/portability.md), [contribution guide](CONTRIBUTING.md) and [issue tracker](https://github.com/JJGS9527/WirelessCam/issues).
 

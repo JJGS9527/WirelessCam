@@ -101,3 +101,4 @@ installation.json*
 *.bak
 *.ipa
 *.xcarchive/
+*.dpapi

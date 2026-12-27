@@ -100,6 +100,36 @@ adb pull /sdcard/Android/data/com.mg.wirelesscam/files/probe/ tools\probe-output
 
 运行 `.\tools\package.ps1 -IncludeIOS` 会解压回测 Windows 包、复制 Android 调试包、生成 iOS 源码包及校验文件到 `publish`。`-PcOnly` 可跳过 Android。发布二进制前请核对[许可证](../LICENSE)、[第三方说明](../THIRD_PARTY_NOTICES.md)、对应源码及运行时分发条件。仓库不包含本机打包结果。
 
+### 构建可分发的 Windows 安装包
+
+安装 Inno Setup 6.3 或更新的 6.x 版本和 Python 3.11+。请先确认 SDK 的许可证、来源、版本及校验值。在仓库根目录运行下列命令。
+
+```powershell
+.\tools\build-pc.cmd Release --checks
+python tools\check-editor.py --native --exe pc\build\Release\WirelessCam.exe
+python tools\check-panel.py --exe pc\build\Release\WirelessCam.exe
+.\tools\package.ps1 -Configuration Release -PcOnly -Installer
+```
+
+`Release` 静态链接 MSVC 运行时。`package.ps1` 根据 `Cargo.lock` 生成依赖许可清单，解压 ZIP 后验证工作区和取景功能，再将同一组文件编译为当前用户安装程序。已准备 `cargo vendor --locked --versioned-dirs` 的目录时，可用 `-RustVendor` 传入，省去重复下载。若依赖放在仓库外的自定义目录，请在编译前将 `WCAM_RUST_VENDOR` 环境变量设为该目录的绝对路径，避免诊断信息带上本地路径。使用 `-InnoCompiler` 可指定 `ISCC.exe` 的路径。输出位于 `publish`，不包含私人数据或签名证书。发行前检查安装、卸载和数据保留情况。构建过程不会对 Windows 程序做 Authenticode 签名。
+
+在独立目录验证安装时，可给安装程序传入 `/LOCALONLY=1` 和 `/DIR="新的测试目录"`。此模式不注册系统卸载项，也不创建开始菜单或桌面快捷方式。验证后可从测试目录运行 `unins000.exe`，检查自建文件是否保留。正常安装不需要这些参数。
+
+### 签名 Android APK
+
+```powershell
+.\tools\build-android.cmd testDebugUnitTest assembleRelease
+.\tools\sign-android.ps1
+```
+
+脚本只接受标准应用的 Release APK，会核验签名、文件对齐及包名。首次为**自己的独立发行渠道**创建密钥时才添加 `-CreateKey`，官方更新必须继续使用原签名密钥。脚本拒绝覆盖已有的 APK，可用 `-Destination` 指定新的发布目录。默认签名目录为 `%LOCALAPPDATA%\WirelessCamSigning`。私钥存放在加密 PKCS#12 中，口令受当前 Windows 账户的 DPAPI 保护。不要提交私钥、口令或备份。
+
+更换电脑或重装系统前，用 `.\tools\sign-android.ps1 -BackupTo <仓库外的离线备份文件.p12>` 导出加密备份，按提示单独设置备份密码并分开保管。在新机器上可将备份作为 PKCS#12 密钥库供 `apksigner` 使用，别名为 `wirelesscam`。发布更新前对照上版证书的 SHA-256 指纹。
+
+### 发布核对
+
+把安装程序、免安装版、签名 APK 与对应版本的依赖源码放在同一个 GitHub Release。`package.ps1` 产生的校验表只含该次打包的文件。添加 APK 和依赖源码后，对最终公开的每个文件重新计算 SHA-256，并更新 `SHA256SUMS.txt`。用未登录的浏览器检查中英文 README 下载链接。不要上传整个 `publish` 目录、调试包或构建日志。
+
 ## 开发记录
 
 | 步骤 | 内容 | 状态 |

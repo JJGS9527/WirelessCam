@@ -9,8 +9,38 @@ endif()
 
 set(CMAKE_CXX_STANDARD 20)
 set(CMAKE_CXX_STANDARD_REQUIRED ON)
-# The Rust static library links against the release DLL C runtime, so every configuration uses it.
-set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+# Distributable builds use the static MSVC runtime on both sides of the FFI.
+# Keep the developer configurations (including RelWithDebInfo) unchanged.
+set(CORE_ENV)
+if(CMAKE_BUILD_TYPE STREQUAL "Release")
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+  string(ASCII 31 FLAG_SEP)
+  set(FLAGS "$ENV{CARGO_ENCODED_RUSTFLAGS}")
+  if(FLAGS STREQUAL "" AND NOT "$ENV{RUSTFLAGS}" STREQUAL "")
+    string(REGEX REPLACE "[ \t]+" "${FLAG_SEP}" FLAGS "$ENV{RUSTFLAGS}")
+  endif()
+  if(NOT FLAGS STREQUAL "")
+    string(APPEND FLAGS "${FLAG_SEP}")
+  endif()
+  string(APPEND FLAGS "-Ctarget-feature=+crt-static")
+  # Cargo retains source locations for panic messages, even without debug symbols.
+  get_filename_component(REPOSITORY_ROOT "${CMAKE_CURRENT_SOURCE_DIR}/.." ABSOLUTE)
+  foreach(ROOT IN ITEMS "$ENV{USERPROFILE}" "$ENV{CARGO_HOME}" "$ENV{RUSTUP_HOME}"
+                        "${REPOSITORY_ROOT}" "${CMAKE_CURRENT_SOURCE_DIR}" "${CMAKE_BINARY_DIR}"
+                        "$ENV{WCAM_RUST_VENDOR}")
+    if(NOT ROOT STREQUAL "")
+      file(TO_CMAKE_PATH "${ROOT}" PORTABLE_ROOT)
+      file(TO_NATIVE_PATH "${ROOT}" NATIVE_ROOT)
+      foreach(PREFIX IN ITEMS "${PORTABLE_ROOT}" "${NATIVE_ROOT}")
+        string(APPEND FLAGS "${FLAG_SEP}--remap-path-prefix=${PREFIX}=/build")
+      endforeach()
+    endif()
+  endforeach()
+  set(CORE_ENV ${CMAKE_COMMAND} -E env "CARGO_ENCODED_RUSTFLAGS=${FLAGS}" "CARGO_PROFILE_RELEASE_DEBUG=0")
+else()
+  set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreadedDLL")
+endif()
+file(WRITE "${CMAKE_BINARY_DIR}/msvc-runtime.txt" "${CMAKE_MSVC_RUNTIME_LIBRARY}\n")
 
 # ---------------------------------------------------------------------------------------------
 # Rust core (pc/core), built by cargo as a static library.
@@ -19,7 +49,7 @@ set(CORE_DIR ${CMAKE_CURRENT_SOURCE_DIR}/core)
 set(CORE_TARGET_DIR ${CMAKE_BINARY_DIR}/cargo)
 set(CORE_LIB ${CORE_TARGET_DIR}/release/wcam_core.lib)
 add_custom_target(wcam_core_build
-  COMMAND ${CARGO} build --locked --release --lib --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR}
+  COMMAND ${CORE_ENV} ${CARGO} build --locked --release --lib --manifest-path ${CORE_DIR}/Cargo.toml --target-dir ${CORE_TARGET_DIR}
   BYPRODUCTS ${CORE_LIB}
   WORKING_DIRECTORY ${CORE_DIR}
   COMMENT "Building the Rust core with cargo"

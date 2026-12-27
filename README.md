@@ -5,6 +5,16 @@
 <h3 align="center">把手机架好，在 Windows 上拍完、剪完一条视频。</h3>
 
 <p align="center">
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@fe5bfef8d5c47e8c359cdab21a55a787a2691137/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="下载 Windows x64 安装包 · EXE 0.6.4"></picture></a>
+  &nbsp;
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.2.6-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@fe5bfef8d5c47e8c359cdab21a55a787a2691137/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="下载 Android 10+ 安装包 · APK 0.2.6"></picture></a>
+</p>
+
+<p align="center">
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64.zip">Windows 免安装版 ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.4">发行说明</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/SHA256SUMS.txt">SHA-256 校验</a>
+</p>
+
+<p align="center">
   <a href="README.en.md">English</a>　·　<a href="#快速开始">快速开始</a>　·　<a href="docs/quick-start.md">使用手册</a>　·　<a href="docs/framing.md">画质实测</a>　·　<a href="docs/development.md">开发指南</a>　·　<a href="LICENSE">GPL-3.0</a>
 </p>
 
@@ -41,9 +51,14 @@
 
 ## 快速开始
 
-仓库提供源码。可以先在电脑上体验完整的演示工作区，再决定是否连接手机。
+### 1　安装 Windows 桌面端
 
-### 1　先在 Windows 体验
+在 Windows 10 22H2 或 Windows 11（x64）上运行 [安装程序](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64-setup.exe)。装好后从开始菜单选择「无线相机 · 演示模式」即可试用，无需手机。也可以将 [免安装版](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.6.4-win-x64.zip) 完整解压，双击 `演示模式.cmd`。
+
+本版 Windows 文件未做代码签名，系统可能显示「未知发布者」。请从本仓库下载，并用 `Get-FileHash` 对照 [SHA-256 校验表](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/SHA256SUMS.txt)。
+
+<details>
+<summary>开发者选项 · 从源码构建 Windows 端</summary>
 
 准备 Visual Studio 2022 或 2026 的 C++ 桌面开发工具、Windows SDK、CMake 3.28+、Ninja 和 Rust stable MSVC。在 PowerShell 中运行以下命令。
 
@@ -56,6 +71,8 @@ cd WirelessCam
 
 首次构建会下载并校验 FFmpeg 共享库开发包。已有本地 SDK 可设置 `FFMPEG_DIR`。[依赖配置、离线准备与日志位置](docs/development.md#ffmpeg)
 
+</details>
+
 | 想做的事 | 启动方式 |
 | :--- | :--- |
 | 使用自己的素材剪辑，停用手机搜索和麦克风 | `WirelessCam.exe --offline` |
@@ -64,6 +81,13 @@ cd WirelessCam
 
 ### 2　连接 Android 手机
 
+在 Android 10 或更高版本的手机上下载并安装 [已签名的 APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/WirelessCam-0.2.6-android.apk)。直接安装无需连接 USB，也无需开启调试。
+
+**装过调试版的用户请先备份待传视频。** 调试版与发行版签名不同。遇到签名冲突时，确认备份可用后再卸载调试版，安装发行版并重新配对。
+
+<details>
+<summary>开发者选项 · 从源码构建 Android 调试版</summary>
+
 安装 JDK 17+ 和 Android SDK Platform 34、Build-Tools、Platform-Tools。可通过 `ANDROID_HOME` 指向本机 SDK。打开手机 USB 调试，连接并授权电脑后，在仓库根目录运行以下命令。
 
 ```powershell
@@ -71,7 +95,11 @@ cd WirelessCam
 .\tools\install-phone.cmd
 ```
 
-安装完成后就可以拔掉 USB。打开手机端，允许相机和麦克风。两端接入同一可信局域网，退出演示模式，启动 `WirelessCam.exe`，选择手机并输入六位配对码。搜不到设备时，可手动输入手机界面上的 IPv4 地址。
+调试版安装完成后就可以拔掉 USB。
+
+</details>
+
+打开手机端，允许相机和麦克风。两端接入同一可信局域网，退出演示模式，启动 `WirelessCam.exe`，选择手机并输入六位配对码。搜不到设备时，可手动输入手机界面上的 IPv4 地址。
 
 使用 iPhone 时，请先阅读 [Xcode 安装说明](ios/README.md)和[验证范围](docs/iphone-validation.md)。配对和日常控制仍在 Windows 上完成。
 
@@ -119,6 +147,6 @@ cd WirelessCam
 | [预览性能与美颜](docs/preview-beauty.md) | [换机检查与数据迁移](docs/portability.md) |
 | [断线恢复和传输验证](docs/step6-workflow.md) | [贡献指南](CONTRIBUTING.md) · [报告问题](https://github.com/JJGS9527/WirelessCam/issues) |
 
-界面截图来自软件自带的演示工程。桌面端采用 C++、Win32、Direct3D 11 和 Rust，视频处理使用 FFmpeg。Android 端使用 Kotlin 与 Camera2，iPhone 工程使用 SwiftUI、AVFoundation 和 Metal。
+界面截图来自软件自带的演示工程。桌面端采用 C++、Win32、Direct3D 11 和 Rust，视频处理动态链接 [FFmpeg](https://ffmpeg.org/) 共享库（LGPLv3，[对应源码与构建配置](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.4/FFmpeg-9.1-97bfcd7fe3-source.zip)）。Android 端使用 Kotlin 与 Camera2，iPhone 工程使用 SwiftUI、AVFoundation 和 Metal。
 
 本项目原创代码使用 [GNU GPL 第 3 版（GPL-3.0-only）](LICENSE)。第三方组件、模型和测试图片保留各自许可，详见[第三方说明](THIRD_PARTY_NOTICES.md)。

@@ -2,6 +2,36 @@ plugins {
     id("com.android.application")
 }
 
+// Include the project license and component notices in the downloadable APK.
+abstract class PrepareReleaseNotices : DefaultTask() {
+    @get:InputFiles
+    @get:PathSensitive(PathSensitivity.NAME_ONLY)
+    abstract val notices: ConfigurableFileCollection
+
+    @get:OutputDirectory
+    abstract val outputDir: DirectoryProperty
+
+    @get:Inject
+    abstract val fs: FileSystemOperations
+
+    @TaskAction
+    fun prepare() {
+        fs.sync {
+            from(notices) { into("legal") }
+            into(outputDir)
+        }
+    }
+}
+
+androidComponents {
+    onVariants(selector().withBuildType("release")) { variant ->
+        val task = tasks.register<PrepareReleaseNotices>("prepareReleaseNotices") {
+            notices.from(rootProject.file("../LICENSE"), rootProject.file("../THIRD_PARTY_NOTICES.md"))
+        }
+        variant.sources.assets?.addGeneratedSourceDirectory(task, PrepareReleaseNotices::outputDir)
+    }
+}
+
 android {
     namespace = "com.mg.wirelesscam"
     compileSdk = 34

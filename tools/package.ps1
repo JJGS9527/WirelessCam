@@ -4,6 +4,9 @@ param(
   [ValidateSet('RelWithDebInfo', 'Release')][string]$Configuration = 'RelWithDebInfo',
   [string]$Destination,
   [string]$RuntimeDir,
+  [string]$RustVendor,
+  [string]$InnoCompiler,
+  [switch]$Installer,
   [switch]$PcOnly,
   [switch]$IncludeIOS
 )
@@ -27,7 +30,9 @@ foreach ($lib in @('avcodec','avformat','avutil','swresample','swscale')) {
   if ($names.Count -ne 1) { throw "Expected only one version of $lib in $build" }
   $files += $names[0].Name
 }
-if (!$RuntimeDir) {
+$crtFile = Join-Path $build 'msvc-runtime.txt'
+$staticCrt = (Test-Path -LiteralPath $crtFile) -and ((Get-Content -Raw -LiteralPath $crtFile).Trim() -eq 'MultiThreaded')
+if (!$staticCrt -and !$RuntimeDir) {
   $vc = (& (Join-Path $PSScriptRoot 'vs-tools.ps1') | Where-Object { $_ -like 'VCVARS=*' }) -replace '^VCVARS=', ''
   if (!$vc) { throw 'Pass -RuntimeDir pointing at the x64 Microsoft.VC143.CRT directory.' }
   $vcRoot = Split-Path (Split-Path (Split-Path $vc -Parent) -Parent) -Parent
@@ -39,14 +44,19 @@ if (!$RuntimeDir) {
     if ($crt) { $RuntimeDir = $crt.FullName; break }
   }
 }
-if (!$RuntimeDir) { throw 'Visual C++ runtime not found.' }
+if (!$staticCrt -and !$RuntimeDir) { throw 'Visual C++ runtime not found.' }
+if ($Installer -and ($Configuration -ne 'Release' -or !$staticCrt -or !$PcOnly)) {
+  throw 'For public packaging use -Configuration Release -PcOnly -Installer after rebuilding Release.'
+}
 $work = Join-Path $root ('pc\build\package-' + [Guid]::NewGuid().ToString('N'))
 $stage = Join-Path $work $release
 [IO.Directory]::CreateDirectory($stage) | Out-Null
 [IO.Directory]::CreateDirectory($Destination) | Out-Null
 foreach ($file in $files) { Copy-Item -LiteralPath (Join-Path $build $file) -Destination $stage }
-foreach ($file in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
-  Copy-Item -LiteralPath (Join-Path $RuntimeDir $file) -Destination $stage
+if (!$staticCrt) {
+  foreach ($file in 'vcruntime140.dll','vcruntime140_1.dll','msvcp140.dll') {
+    Copy-Item -LiteralPath (Join-Path $RuntimeDir $file) -Destination $stage
+  }
 }
 $sdk = (Get-Content -LiteralPath (Join-Path $build 'ffmpeg-dir.txt') -Raw -Encoding utf8).Trim()
 $license = Join-Path $sdk 'LICENSE.txt'
@@ -65,6 +75,15 @@ Set-Content -LiteralPath (Join-Path $stage '复制 Codex 面板地址.cmd') -Enc
 Set-Content -LiteralPath (Join-Path $stage '离线剪辑.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --offline'
 Set-Content -LiteralPath (Join-Path $stage '演示模式.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo'
 Set-Content -LiteralPath (Join-Path $stage 'iPhone演示.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo-iphone'
+if ($Configuration -eq 'Release') {
+  if (!$RustVendor) {
+    $RustVendor = Join-Path $work 'crates'
+    & cargo vendor --locked --versioned-dirs --manifest-path (Join-Path $root 'pc\core\Cargo.toml') $RustVendor | Out-Null
+    if ($LASTEXITCODE -ne 0) { throw 'Could not collect locked Rust dependencies.' }
+  }
+  & python (Join-Path $PSScriptRoot 'collect-rust-notices.py') $RustVendor (Join-Path $stage 'Rust-NOTICES.txt')
+  if ($LASTEXITCODE -ne 0) { throw 'Could not collect Rust notices.' }
+}
 $zip = Join-Path $work "$release.zip"
 [IO.Compression.ZipFile]::CreateFromDirectory($stage, $zip, [IO.Compression.CompressionLevel]::Fastest, $true, [Text.Encoding]::UTF8)
 # Test the unpacked archive at a fixed client size on all supported displays.
@@ -89,6 +108,21 @@ if ($IncludeIOS) {
   Test-PackageUI 'ui-iphone-launch' 'iphone-launch' '--demo-iphone'
 }
 $artifacts = @($zip)
+if ($Installer) {
+  if (!$InnoCompiler) {
+    $inno = Get-Command ISCC.exe -CommandType Application -ErrorAction SilentlyContinue | Select-Object -First 1
+    if ($inno) { $InnoCompiler = $inno.Source }
+    else {
+      $InnoCompiler = @("$env:LOCALAPPDATA\Programs\Inno Setup 6\ISCC.exe", "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe") |
+        Where-Object { Test-Path -LiteralPath $_ -PathType Leaf } | Select-Object -First 1
+    }
+  }
+  if (!$InnoCompiler) { throw 'Install Inno Setup 6 or pass -InnoCompiler with the path to ISCC.exe.' }
+  $icon = Join-Path $build 'WirelessCam.ico'
+  & $InnoCompiler /Qp "/DAppVersion=$version" "/DStage=$stage" "/DAppIcon=$icon" "/O$work" "/F$release-setup" (Join-Path $PSScriptRoot 'WirelessCam.iss')
+  if ($LASTEXITCODE -ne 0) { throw 'Inno Setup failed.' }
+  $artifacts += (Join-Path $work "$release-setup.exe")
+}
 if (!$PcOnly) {
   $apkDir = Join-Path $root 'android\app\build\outputs\apk\debug'
   $apkMetadata = Get-Content -LiteralPath (Join-Path $apkDir 'output-metadata.json') -Raw -Encoding utf8 | ConvertFrom-Json
