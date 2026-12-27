@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.svg" width="100%" alt="WirelessCam 无线相机 · 拍摄、提词、剪辑">
+  <picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/hero.svg"><img src="docs/hero.svg" width="100%" alt="WirelessCam 无线相机 · 拍摄、提词、剪辑"></picture>
 </p>
 
 <h3 align="center">把手机架好，在 Windows 上拍完、剪完一条视频。</h3>
@@ -8,7 +8,7 @@
   <a href="README.en.md">English</a>　·　<a href="#快速开始">快速开始</a>　·　<a href="docs/quick-start.md">使用手册</a>　·　<a href="docs/framing.md">画质实测</a>　·　<a href="docs/development.md">开发指南</a>　·　<a href="LICENSE">GPL-3.0</a>
 </p>
 
-![WirelessCam 桌面工作区，左侧为素材库，中间是画面与提词器，右侧是相机控制，底部为双音轨时间线](docs/workspace-capture.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/workspace-capture.png"><img src="docs/workspace-capture.png" width="100%" alt="WirelessCam 桌面工作区，左侧为素材库，中间是画面与提词器，右侧是相机控制，底部为双音轨时间线"></picture>
 
 **WirelessCam 无线相机**让手机负责拍摄，让电脑负责监看、提词、录音和剪辑。两端通过局域网直连。录完一条，素材传回电脑并排到时间线上。录口播时可以用电脑麦克风，也可以保留手机录下的声音。
 
@@ -33,9 +33,9 @@
 <details>
 <summary><strong>展开查看剪辑工作区和画幅控制</strong></summary>
 
-![剪辑工作区，源片预览、时间线、片段检查器和双音轨](docs/workspace-edit.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/workspace-edit.png"><img src="docs/workspace-edit.png" width="100%" alt="剪辑工作区，源片预览、时间线、片段检查器和双音轨"></picture>
 
-![方形画幅下的实际输出尺寸、变焦与构图设置](docs/framing-pc.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/framing-pc.png"><img src="docs/framing-pc.png" width="100%" alt="方形画幅下的实际输出尺寸、变焦与构图设置"></picture>
 
 </details>
 
@@ -84,7 +84,7 @@ cd WirelessCam
 
 <table>
 <tr>
-<td width="39%" align="center"><img src="docs/framing-compact.jpg" width="320" alt="窄侧栏里左侧提词，右侧预览、素材和相机控制，底部是时间线"></td>
+<td width="39%" align="center"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/framing-compact.jpg"><img src="docs/framing-compact.jpg" width="320" alt="窄侧栏里左侧提词，右侧预览、素材和相机控制，底部是时间线"></picture></td>
 <td valign="top">
 
 **边写稿，边看镜头。** 右侧面板运行在本机，使用同一套桌面工作区。

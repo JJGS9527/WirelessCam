@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="docs/hero.svg" width="100%" alt="WirelessCam · Capture, prompt, edit">
+  <picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/hero.svg"><img src="docs/hero.svg" width="100%" alt="WirelessCam · Capture, prompt, edit"></picture>
 </p>
 
 <h3 align="center">Frame a shot on your phone. Record, read your script and edit on Windows.</h3>
@@ -8,7 +8,7 @@
   <a href="README.md">简体中文</a> · <a href="#quick-start">Quick start</a> · <a href="docs/framing.md">Image quality tests</a> · <a href="docs/protocol.md">Protocol</a> · <a href="LICENSE">GPL-3.0</a>
 </p>
 
-![WirelessCam capture workspace with a live monitor, teleprompter, camera settings and two audio tracks](docs/workspace-capture.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/workspace-capture.png"><img src="docs/workspace-capture.png" width="100%" alt="WirelessCam capture workspace with a live monitor, teleprompter, camera settings and two audio tracks"></picture>
 
 **WirelessCam** connects a phone directly to a Windows PC over a local network. Read a script next to the live view, record a take with your computer microphone, then trim and export it from the same workspace. The interface and detailed guides are currently in Chinese. Screenshots show the built-in demo.
 
@@ -28,9 +28,9 @@
 <details>
 <summary><strong>View the editing workspace and framing controls</strong></summary>
 
-![Editing workspace](docs/workspace-edit.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/workspace-edit.png"><img src="docs/workspace-edit.png" width="100%" alt="Editing workspace"></picture>
 
-![Square output, aspect ratio and zoom controls](docs/framing-pc.png)
+<picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@09618959e4599fc347a22125e5279ed734851c0f/docs/framing-pc.png"><img src="docs/framing-pc.png" width="100%" alt="Square output, aspect ratio and zoom controls"></picture>
 
 </details>
 
