@@ -1,0 +1,18 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 250 64" width="250" height="64" role="img" aria-labelledby="title">
+  <title id="title">Download WirelessCam for Windows · x64   ·   EXE   ·   0.6.4</title>
+  <defs>
+    <linearGradient id="surface" x1="0" y1="0" x2=".95" y2="1">
+      <stop stop-color="#1559bc"/><stop offset="1" stop-color="#0c4297"/>
+    </linearGradient>
+  </defs>
+  <rect x=".5" y=".5" width="249" height="63" rx="14" fill="url(#surface)" stroke="#091e35" stroke-opacity=".18"/>
+  <g fill="none" stroke="#eff8ff" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+    <rect x="18" y="19" width="30" height="21" rx="3"/><path d="M28 46h10m-5-6v6"/><path d="M27 24h5v5h-5zm7 0h5v5h-5zm-7 7h5v5h-5zm7 0h5v5h-5z" fill="#eff8ff" stroke="none"/>
+    <circle cx="217" cy="32" r="17" stroke-opacity=".25" stroke-width="1.25"/>
+    <path d="M217 23v12m-5-5 5 5 5-5m-13 6v3a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1v-3"/>
+  </g>
+  <g font-family="Segoe UI, Arial, sans-serif">
+    <text x="63" y="29" font-size="20" font-weight="700" fill="#eff8ff">Windows</text>
+    <text x="64" y="48" font-size="12.5" font-weight="600" letter-spacing=".55" fill="#d8eaff">x64   ·   EXE   ·   0.6.4</text>
+  </g>
+</svg>
