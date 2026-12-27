@@ -10,12 +10,14 @@ import android.graphics.PixelFormat
 import android.graphics.Rect
 import android.media.ImageReader
 import android.opengl.GLES20
+import android.os.Build
 import android.os.SystemClock
 import com.mg.wirelesscam.media.GlRelay
 import com.mg.wirelesscam.media.TexMatrix
 import java.nio.ByteBuffer
 import java.util.concurrent.LinkedBlockingQueue
 import java.util.concurrent.TimeUnit
+import java.util.concurrent.atomic.AtomicLong
 import com.mg.wirelesscam.core.CamSettings
 import com.mg.wirelesscam.media.FaceEstimator
 import com.mg.wirelesscam.media.FacePoint
@@ -78,7 +80,14 @@ internal class FaceChecks(private val target: Context, private val test: Context
         val images = LinkedBlockingQueue<ByteBuffer>()
         var relay: GlRelay? = null
         try {
-            val gl = GlRelay(768, 432, listOf(rec, prev), base, target.assets) { output ->
+            // Software emulation can take seconds to return two full RGBA buffers.
+            // Advance only the analysis clock by one 30 fps frame per test image.
+            // Device tests, inference timing and GL watchdogs all use real time.
+            val emulated = Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish"
+            val ticks = AtomicLong(1_000_000_000L)
+            val clock: (() -> Long)? = if (emulated) ticks::get else null
+            var slowestFrameMs = 0L
+            val gl = GlRelay(768, 432, listOf(rec, prev), base, target.assets, analysisTimeNs = clock) { output ->
                 val pixels = ByteBuffer.allocateDirect(output.width * output.height * 4)
                 GLES20.glReadPixels(0, 0, output.width, output.height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, pixels)
                 check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "OpenGL readback failed" }
@@ -86,6 +95,10 @@ internal class FaceChecks(private val target: Context, private val test: Context
             }
             relay = gl
             fun render(s: CamSettings, empty: Boolean = false): List<ByteBuffer> {
+                val start = SystemClock.elapsedRealtime()
+                // Software EGL can exceed four seconds on its first draw after a cold start.
+                val waitSeconds = if (emulated && slowestFrameMs == 0L) 15L else 4L
+                if (emulated) ticks.addAndGet(33_333_333L)
                 gl.beauty = s
                 val c = gl.inputSurface.lockHardwareCanvas()
                 try {
@@ -95,8 +108,8 @@ internal class FaceChecks(private val target: Context, private val test: Context
                     gl.inputSurface.unlockCanvasAndPost(c)
                 }
                 val frames = listOf(large, small).map {
-                    val buffer = checkNotNull(images.poll(4, TimeUnit.SECONDS)) { gl.error ?: "No GL output" }
-                    val end = SystemClock.elapsedRealtime() + 4000
+                    val buffer = checkNotNull(images.poll(waitSeconds, TimeUnit.SECONDS)) { gl.error ?: "No GL output" }
+                    val end = SystemClock.elapsedRealtime() + waitSeconds * 1000
                     while (true) {
                         val image = it.acquireLatestImage()
                         if (image != null) {
@@ -109,6 +122,7 @@ internal class FaceChecks(private val target: Context, private val test: Context
                     buffer
                 }
                 check(gl.error == null && gl.faceStatus != "unavailable") { gl.error ?: gl.faceStatus }
+                slowestFrameMs = maxOf(slowestFrameMs, SystemClock.elapsedRealtime() - start)
                 return frames
             }
             val original = render(base)
@@ -161,13 +175,20 @@ internal class FaceChecks(private val target: Context, private val test: Context
             prev.flip = TexMatrix.FLIP_T
             checkArea("mirrorY", base.copy(beautyEyes = 100), pose.leftEye, pose.rightEye)
             prev.flip = TexMatrix.FLIP_NONE
+            if (emulated) {
+                // Test expiry while shaping is still ON, before the explicit reset.
+                ticks.addAndGet(310_000_000L)
+                render(slim, empty = true)
+                check(gl.faceStatus == "searching") { "Stale face survived a 300 ms gap" }
+            }
             val cleared = render(base)
             check(gl.faceStatus == "off" && cleared.indices.all { difference(cleared, it, pose.centre, 74) < .05 })
             render(slim, empty = true)
-            SystemClock.sleep(360)
+            if (emulated) ticks.addAndGet(360_000_000L) else SystemClock.sleep(360)
             render(slim, empty = true)
             check(gl.faceStatus == "searching") { "Face persisted after loss" }
-            return "EGL record/preview " + scores.joinToString(",") + " reset/blank OK"
+            return "EGL record/preview " + scores.joinToString(",") + " reset/blank OK" +
+                " syntheticClock=$emulated slowestFrameMs=$slowestFrameMs"
         } finally {
             relay?.release()
             large.close()

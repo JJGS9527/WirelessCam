@@ -122,6 +122,10 @@ adb shell am instrument -w -r -e face true com.mg.wirelesscam.faceqa.test/com.mg
 
 测试应输出 `report=PASS` 和 `INSTRUMENTATION_CODE: -1`。测试结束后，可以移除本次安装的 `com.mg.wirelesscam.faceqa.test` 和 `com.mg.wirelesscam.faceqa`。再次运行不含 `-PfaceQa` 的常规 Android 构建，恢复正式包名。打包脚本会校验包名，避免分发测试专用版本。
 
+模拟器与真机的验证范围有区别。Android 12 虚拟设备上曾遇到分析图像从 `ImageReader` 读出后出现条纹。Android 模拟器（`ranchu`、`goldfish`）改为在交换缓冲区前读取宽 384 像素的分析画面。普通手机沿用原来的异步取帧方式。
+
+仅在模拟器的这项静态图测试中，人脸分析时钟按输入图每帧 1/30 秒推进，另插入超过 300 毫秒的间隔，确认跟踪失效后停止变形。结果中的 `syntheticClock=true` 表示模拟时钟，`slowestFrameMs` 是实际耗时。此项验证预览和录制两路像素，不能证明实时帧率。正常使用时的分析、预览、录像和真机测试都使用实际时钟。
+
 ### 模拟器肤质和编码检查
 
 请先启动[独立测试模拟器](development.md#android-独立模拟器)，在第二个终端确认 `$adb`、`$serial` 和设备目录。只在使用虚拟后置相机、未授予录音权限的测试模拟器上运行。下面第一条命令会切回常规包名，避免误用 `-PfaceQa` 的构建产物。

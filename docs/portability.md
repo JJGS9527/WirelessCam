@@ -50,4 +50,4 @@
 
 在 Git 工作区运行 `python tools/check-portability.py` 和 `python tools/check-tools.py`。同时检查即将提交的文件名、图片内容、二进制来源和历史记录。自动扫描不能识别所有敏感数据。
 
-已在独立的含中文与空格目录中验证 Windows x64 构建、共享库路径、Rust 测试、合成视频剪辑、侧栏以及 Android 构建。手机实录数据见[荣耀 V30 实测](framing.md)。Swift 与 Windows 的回环验证不覆盖苹果硬件，详见 [iPhone 验证说明](iphone-validation.md)。
+已在独立的含中文与空格目录中验证 Windows x64 构建、共享库路径、Rust 测试、合成视频剪辑、侧栏以及 Android 构建。独立 Android 12 模拟器上还验证了画幅、照片、虚拟 Camera2、H.264 预览、MP4 录制和[人脸效果像素](preview-beauty.md#人脸定位与双路像素检查)。手机实录数据见[荣耀 V30 实测](framing.md)。Swift 与 Windows 的回环验证不覆盖苹果硬件，详见 [iPhone 验证说明](iphone-validation.md)。

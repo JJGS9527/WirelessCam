@@ -5,6 +5,8 @@ import android.graphics.Bitmap
 import android.graphics.PixelFormat
 import android.media.Image
 import android.media.ImageReader
+import android.opengl.GLES20
+import android.os.Build
 import android.os.Handler
 import android.os.HandlerThread
 import com.mg.wirelesscam.core.AppLog
@@ -26,6 +28,12 @@ internal class FaceTracker(private val assets: AssetManager, inW: Int, inH: Int)
     private val grid = FaceGrid()
     private val reader = ImageReader.newInstance(width, height, PixelFormat.RGBA_8888, 3)
     val surface = GlRelay.Target(reader.surface, width, height, 0)
+    // The API 31 AVD can return corrupt CPU planes even for a valid RGBA
+    // framebuffer. Only the emulator reads the small analysis target via GLES.
+    private val emulatedFrame = if (Build.HARDWARE == "ranchu" || Build.HARDWARE == "goldfish") {
+        ByteBuffer.allocateDirect(width * height * 4)
+    } else null
+    @Volatile private var readbackReady = false
     private val thread = HandlerThread("face-mesh").apply { start() }
     private val handler = Handler(thread.looper)
 
@@ -52,11 +60,29 @@ internal class FaceTracker(private val assets: AssetManager, inW: Int, inH: Int)
         private set
 
     init {
+        // glReadPixels starts at the bottom. Keep the analysis bitmap top-down.
+        if (emulatedFrame != null) surface.flip = TexMatrix.FLIP_T
         reader.setOnImageAvailableListener({ process() }, handler)
+    }
+
+    /** GL thread. One request stays pending until the analysis thread has copied it. */
+    fun beforeSwap() {
+        val buffer = emulatedFrame ?: return
+        buffer.clear()
+        GLES20.glReadPixels(0, 0, width, height, GLES20.GL_RGBA, GLES20.GL_UNSIGNED_BYTE, buffer)
+        check(GLES20.glGetError() == GLES20.GL_NO_ERROR) { "Emulator frame readback failed" }
+        readbackReady = true
     }
 
     private fun copy(frame: Image): Bitmap {
         val pixels = image ?: Bitmap.createBitmap(width, height, Bitmap.Config.ARGB_8888).also { image = it }
+        if (emulatedFrame != null) {
+            check(readbackReady)
+            emulatedFrame.rewind()
+            pixels.copyPixelsFromBuffer(emulatedFrame)
+            readbackReady = false
+            return pixels
+        }
         val plane = frame.planes[0]
         val source = plane.buffer
         val row = width * 4

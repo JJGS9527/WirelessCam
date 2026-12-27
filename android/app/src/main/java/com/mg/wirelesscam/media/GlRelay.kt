@@ -36,6 +36,8 @@ class GlRelay(
     val targets: List<Target>,
     initialBeauty: CamSettings? = null,
     private val faceAssets: AssetManager? = null,
+    /** Optional clock for synthetic face analysis. Never changes encoder or presentation timestamps. */
+    private val analysisTimeNs: (() -> Long)? = null,
     /** Optional diagnostic on the EGL thread, before a surface is swapped. */
     private val inspectDraw: ((Target) -> Unit)? = null,
 ) {
@@ -209,7 +211,7 @@ class GlRelay(
             val active = levels?.shapeActive == true
             if (active && tracker == null && !trackerFailed) startTracker()
             val face = tracker
-            val now = System.nanoTime()
+            val now = analysisTimeNs?.invoke() ?: System.nanoTime()
             val frame = framing
             val grid = face?.mesh(levels, frame.source, now)
             faceStatus = if (active) face?.status ?: "unavailable" else "off"
@@ -289,7 +291,7 @@ class GlRelay(
             grid.indices.position(0)
             GLES20.glDrawElements(GLES20.GL_TRIANGLES, grid.indices.capacity(), GLES20.GL_UNSIGNED_SHORT, grid.indices)
         }
-        if (t !== tracker?.surface) inspectDraw?.invoke(t)
+        if (t === tracker?.surface) tracker?.beforeSwap() else inspectDraw?.invoke(t)
         // BOOTTIME -> MONOTONIC: the two clocks differ only by the time spent in deep sleep.
         val pts = if (t.monotonic) ts - (SystemClock.elapsedRealtimeNanos() - System.nanoTime()) else ts
         EGLExt.eglPresentationTimeANDROID(display, t.eglSurface, pts)
