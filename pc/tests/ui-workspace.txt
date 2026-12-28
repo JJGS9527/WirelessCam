@@ -4,8 +4,9 @@ wait 550
 expect page 2
 expect mode 0
 expect layout 1111
-expect timelineY 421 1
+# A snapshot commits pending layout even when the test window is occluded.
 shot 01-capture
+expect timelineY 421 1
 key DELETE
 key ctrl+D
 key S
@@ -47,8 +48,8 @@ drag 300 469 347 469
 expect playhead 42.633333 0.001
 key N
 drag 640 419 640 376
-expect timelineY 378 2
 shot 02-taller-timeline
+expect timelineY 378 2
 click 465 699
 expect page 1
 expect layout 1001
@@ -59,8 +60,10 @@ tap 切换为列表
 expect gridView 0
 key shift+3
 expect page 3
+shot 03b-return-to-edit
 expect timelineY 378 2
 click 1217 698
+shot 03c-reset-height
 expect timelineY 421 1
 key shift+4
 expect page 4
