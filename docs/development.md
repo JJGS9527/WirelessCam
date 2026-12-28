@@ -51,12 +51,14 @@ python tools\check-tools.py
 .\tools\cargo-core.cmd test --release --locked
 node --test tools\check-panel-client.mjs
 python tools\check-editor.py --native
+python tools\check-scrub.py
 python tools\check-panel.py
 .\tools\ui-test-all.cmd -SkipHardware
 ```
 
 - 第一项检查 Git 工作区的路径、常见敏感字段、忽略规则和依赖校验值。还需人工核对照片、日志、文档和准备公开的 Git 历史。
 - `check-tools.py` 只用临时目录、假令牌和回环服务器。剪辑测试创建合成视频，检查旋转、帧数、双音轨、项目恢复、导出和媒体池操作。侧栏测试如需覆盖视频播放，可将上述剪辑测试生成的 3 秒 `横屏.mp4` 通过 `--media` 传入。
+- `check-scrub.py` 生成两份带帧号的静音素材，跨切点、变帧率和正反向拖动时逐次比对侧栏像素与帧时间，并检查松手后是否切回原片。加 `--large` 可测试 2880×2160 素材。耗时统计包含本机渲染与侧栏传输，不包含浏览器合成。
 - `ui-test-all.cmd` 使用 PowerShell 7 的 `pwsh`，日志位于 `pc/build/ui-test/summary.log`。硬件相关测试请阅读脚本并选择合适的设备后单独运行。
 
 ### Android 独立模拟器

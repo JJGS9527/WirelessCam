@@ -78,6 +78,7 @@ class TimelineView : public Widget {
 
   bool cancelDrag() {
     if (mode_ == Mode::None) return false;
+    if (mode_ == Mode::Seek) editor_.finishScrub();
     if (editor_.dragging()) editor_.endDrag(true);
     mode_ = Mode::None;
     slot_ = -1;
@@ -169,6 +170,17 @@ class TimelineView : public Widget {
       }
     }
     float x = xOf(m_.playhead);
+    if (mode_ == Mode::Seek && !m_.takes.empty()) {
+      const auto& take = m_.takes[m_.takeAt(m_.playhead)];
+      double src = std::clamp(take.in + m_.playhead - take.start, take.in, std::max(take.in, take.out() - 1e-4));
+      std::wstring text = precision_ ? L"逐帧" : L"Ctrl 拖动逐帧";
+      if (take.info) text += fmt(L"  ·  素材第 %d 帧", take.info->frameAt(src) + 1);
+      float w = Graphics::get().measure(text, theme::fontTiny).w + 18;
+      float left = x + 12 + w <= r.r() ? x + 12 : x - 12 - w;
+      Rect tip{std::clamp(left, r.x, std::max(r.x, r.r() - w)), rows.marks.cy() - 10, w, 20};
+      c.fillRound(tip, 4, Color::rgb(0x373d48));
+      c.text(text, tip, theme::fontTiny, precision_ ? blue : kWhite, Align::Center);
+    }
     if (hovered() && mode_ == Mode::None && mouse_.x >= r.x && mouse_.y < rows.scroll.y &&
         std::abs(x - mouse_.x) > 10 && tOf(mouse_.x) <= length) {
       c.vline(mouse_.x, r.b() - 7, rows.phone.b(), Color::rgb(0xffffff, 0.38f));
@@ -188,6 +200,7 @@ class TimelineView : public Widget {
   Cursor cursor() const override {
     if (trimming()) return Cursor::SizeWE;
     if (mode_ != Mode::None) return Cursor::Hand;
+    if (overHead(mouse_)) return Cursor::Hand;
     if (mouse_.x < tracks().ruler.x) return mouse_.y < tracks().picture.y ? Cursor::Hand : Cursor::Arrow;
     auto h = hit(mouse_);
     return h.kind == Mode::In || h.kind == Mode::Out ? Cursor::SizeWE : Cursor::Hand;
@@ -197,7 +210,7 @@ class TimelineView : public Widget {
     if (event.button != 0 || mode_ != Mode::None) return false;
     mouse_ = event.pos;
     auto rows = tracks();
-    bool handle = std::abs(mouse_.x - xOf(m_.playhead)) <= 10 && mouse_.y < rows.ruler.b();
+    bool handle = overHead(mouse_, event.ctrl);
     if (mouse_.x < rows.ruler.x && !handle) {
       if (mouse_.y < rows.ruler.b()) panel_.goTo();
       else if (mouse_.y < rows.marks.b()) panel_.marker();
@@ -219,7 +232,13 @@ class TimelineView : public Widget {
     if (editor_.playing()) editor_.pause();
     downX_ = mouse_.x;
     dragScroll_ = scroll_;
+    precision_ = event.ctrl;
+    stepX_ = downX_;
     if (handle) {
+      if (mouse_.y >= rows.picture.y) {
+        int take = hit(mouse_).take;
+        if (take >= 0) m_.selectedTake = take;
+      }
       mode_ = Mode::Seek;
       grabOffset_ = mouse_.x - xOf(m_.playhead);
       return true;
@@ -259,14 +278,41 @@ class TimelineView : public Widget {
   }
 
   void onMouseMove(const MouseEvent& event) override {
+    float previousX = mouse_.x;
     mouse_ = event.pos;
     if (mode_ == Mode::None) return invalidate();
     if (mode_ == Mode::Scroll) return scrollTo(mouse_.x);
-    if (mode_ == Mode::Press && std::abs(mouse_.x - downX_) > 7 && m_.takes.size() > 1 && editor_.canEdit(true)) {
-      mode_ = Mode::Move;
-      editor_.beginDrag();
+    if (mode_ == Mode::Press && std::abs(mouse_.x - downX_) >= 2.999f) {
+      if (m_.takes.size() == 1 || precision_) {
+        mode_ = Mode::Seek;
+      } else if (std::abs(mouse_.x - downX_) > 7 && editor_.canEdit(true)) {
+        mode_ = Mode::Move;
+        editor_.beginDrag();
+      }
     }
     auto r = tracks().ruler;
+    if (mode_ == Mode::Seek) {
+      // A fitted timeline can have many source frames per pixel. Ctrl moves
+      // relative to the grab point, counting real VFR frames across cuts.
+      if (precision_ != event.ctrl) {
+        precision_ = event.ctrl;
+        stepX_ = previousX;
+        grabOffset_ = previousX - xOf(m_.playhead);
+      }
+      if (precision_) {
+        constexpr float step = 3.f;
+        // Normalized panel coordinates can round 3 DIPs to 2.99998 at a
+        // non-integer grab point. Keep the residual, tolerating only float noise.
+        float dx = mouse_.x - stepX_;
+        int frames = static_cast<int>((dx + std::copysign(.001f, dx)) / step);
+        if (frames) {
+          editor_.stepFrames(frames, true);
+          stepX_ += frames * step;
+          if (xOf(m_.playhead) < r.x || xOf(m_.playhead) > r.r()) follow();
+        }
+        return invalidate();
+      }
+    }
     if (mode_ != Mode::Press && maxScroll() > 0) {
       if (mouse_.x < r.x) scroll_ -= std::min(32.f, r.x - mouse_.x) / pps_;
       if (mouse_.x > r.r()) scroll_ += std::min(32.f, mouse_.x - r.r()) / pps_;
@@ -288,6 +334,11 @@ class TimelineView : public Widget {
     if (event.cancelled) {
       cancelDrag();
       return;
+    }
+    if (mode_ == Mode::Seek) {
+      // A browser or Windows can coalesce the last move into button-up.
+      if (event.pos.x != mouse_.x) onMouseMove(event);
+      editor_.finishScrub();
     }
     if (mode_ == Mode::Move && slot_ >= 0) editor_.dragMove(take_, slot_ > take_ ? slot_ - 1 : slot_);
     if (editor_.dragging()) editor_.endDrag();
@@ -318,10 +369,26 @@ class TimelineView : public Widget {
   double tOf(float x) const { return scroll_ + (x - (bounds().x + kHead)) / pps_; }
   bool trimming() const { return mode_ == Mode::In || mode_ == Mode::Out; }
 
+  bool overHead(Point p, bool ctrl = false) const {
+    auto rows = tracks();
+    float x = xOf(m_.playhead);
+    if (m_.takes.empty() || x < rows.ruler.x - .5f || x > rows.ruler.r() + .5f) return false;
+    if (p.y < rows.ruler.b()) return std::abs(p.x - x) <= 10;
+    if (p.y < rows.picture.y || p.y >= rows.scroll.y || std::abs(p.x - x) > 3) return false;
+    // The trim handles keep priority at a cut. Ctrl always grabs the stem.
+    auto h = hit(p);
+    return ctrl || (h.kind != Mode::In && h.kind != Mode::Out);
+  }
+
   void scrub(float x, bool magnet = false) {
     double time = std::clamp(tOf(x), 0.0, m_.timelineLength());
-    if (magnet) {
-      float best = 6.f;
+    if (magnet && !m_.takes.empty()) {
+        // At fit zoom a single pixel can cover several frames. Keep a marker
+        // between integer mouse positions reachable, without trapping the head
+        // for many pixels on either side. Ctrl bypasses magnets entirely.
+      const auto& take = m_.takes[m_.takeAt(time)];
+      double src = take.in + time - take.start;
+        float best = std::clamp(static_cast<float>(pps_ * m_.frameDuration(take, src) * 0.75), .501f, 6.f);
       auto trySnap = [&](double at) {
         float distance = std::abs(x - xOf(at));
         if (distance < best) { time = at; best = distance; }
@@ -334,7 +401,7 @@ class TimelineView : public Widget {
       }
       for (const auto& mark : marks_) trySnap(mark.time);
     }
-    editor_.seek(m_.framePosition(time));
+    editor_.seek(m_.framePosition(time), mode_ == Mode::Seek);
   }
 
   void showEdge() {
@@ -429,7 +496,7 @@ class TimelineView : public Widget {
         if (SUCCEEDED(s->Close())) head_ = g;
       }
     }
-    bool active = mode_ == Mode::Seek || (hovered() && std::abs(mouse_.x - x) < 10 && mouse_.y < rows.ruler.b());
+    bool active = mode_ == Mode::Seek || (hovered() && overHead(mouse_));
     Color tint = active ? Color::rgb(0xff6a5e) : red;
     float bottom = rows.scroll.y;
     float half = c.px();
@@ -608,7 +675,8 @@ class TimelineView : public Widget {
   float lastWidth_ = 0;
   Mode mode_ = Mode::None;
   Point mouse_{-1, -1};
-  float downX_ = 0, grabOffset_ = 0;
+  float downX_ = 0, grabOffset_ = 0, stepX_ = 0;
+  bool precision_ = false;
   int take_ = -1, slot_ = -1, mediaSlot_ = -1;
   double originalIn_ = 0, originalOut_ = 0, dragScroll_ = 0;
 };

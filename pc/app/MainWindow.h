@@ -42,6 +42,7 @@ class MainWindow {
   void panelLayout(bool value);
   int currentPage() const;
   double displayedTime() const;
+  bool displayedProxy() const;
   bool allowPanelSwitch() const;
   bool flushProject();
   ui::Window& window() { return *window_; }

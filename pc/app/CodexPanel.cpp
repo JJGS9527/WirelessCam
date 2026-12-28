@@ -265,6 +265,7 @@ class PanelSession {
     auto meta = json::Object().add("mode", mode()).add("desktop", !w.inPanel())
         .add("stream", 1).add("seq", ++sequence_).add("moving", moving).add("liveView", liveView)
         .add("pw", frameWidth_).add("ph", frameHeight_).add("videoTime", main_->displayedTime())
+        .add("videoProxy", main_->displayedProxy())
         .add("w", w.clientSize().w).add("h", w.clientSize().h)
         .add("cursor", cursorName(w.currentCursor())).add("text", w.textFocused())
         .add("recording", m.recording()).add("connected", m.connected())

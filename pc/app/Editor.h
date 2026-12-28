@@ -56,8 +56,10 @@ class Editor {
   bool playing();
   void togglePlay();
   void pause();
-  void seek(double t);
-  void stepFrames(int n);  // to the next / previous frame (paused)
+  void seek(double t, bool scrub = false);
+  void finishScrub();
+  bool scrubbing() const { return scrubbing_; }
+  void stepFrames(int n, bool scrub = false);  // to the next / previous frame (paused)
   void jumpSeconds(int seconds);
   void jumpMarker(int direction);
   void jumpClip(int dir);  // to the start of this / the next clip
@@ -120,7 +122,7 @@ class Editor {
   const Role role_;
   std::unique_ptr<media::Player> player_;
   int syncedVersion_ = -1, savedVersion_ = -1;
-  bool dragging_ = false, dragChanged_ = false;
+  bool dragging_ = false, dragChanged_ = false, scrubbing_ = false;
   float speed_ = 1;
   int savedSelection_ = -1;
   double savedPosition_ = 0, lastSave_ = -10;

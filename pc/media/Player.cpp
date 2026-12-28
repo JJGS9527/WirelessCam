@@ -8,6 +8,7 @@
 #include <mmreg.h>
 
 #include <algorithm>
+#include <chrono>
 #include <cmath>
 #include <cstring>
 
@@ -114,10 +115,10 @@ Player::~Player() {
 
 // ---- control (UI thread)
 
-void Player::setClips(std::vector<PlayClip> clips) {
+void Player::setClips(std::vector<PlayClip> clips, double position) {
+  cache_.reset(clips, position);
   {
     std::lock_guard lk(mutex_);
-    double pos = positionLocked();
     clips_ = std::move(clips);
     starts_.clear();
     total_ = 0;
@@ -126,7 +127,10 @@ void Player::setClips(std::vector<PlayClip> clips) {
       total_ += std::max(0.0, c.out - c.in);
     }
     playing_ = false;
-    lastPos_ = basePos_ = std::clamp(pos, 0.0, total_);
+    lastPos_ = basePos_ = std::clamp(position, 0.0, total_);
+    scrubbing_ = false;
+    preview_.Reset();
+    paintedPreview_.Reset();
     shown_ = -1;  // a different file may now occupy the very same timeline position
     ++epoch_;
     for (int i = 0; i < kSlots; ++i) {
@@ -136,10 +140,25 @@ void Player::setClips(std::vector<PlayClip> clips) {
   cv_.notify_all();
 }
 
-void Player::seek(double t) {
+void Player::seek(double t, bool scrub) {
+  if (!scrub) cache_.focus(t);
   {
     std::lock_guard lk(mutex_);
-    lastPos_ = basePos_ = std::clamp(t, 0.0, total_);
+    t = std::clamp(t, 0.0, total_);
+    scrub = scrub && !playing_;
+    if (!playing_ && t == basePos_) {
+      if (scrub == scrubbing_) return;
+      if (!scrub && shown_ >= 0 && slots_[shown_].epoch == epoch_) {
+        // Already refined during a stationary drag. Don't replace the full
+        // picture with a proxy and seek back through the same GOP on release.
+        scrubbing_ = false;
+        return;
+      }
+    }
+    if (scrub && !scrubbing_) scrubStart_ = epoch_ + 1;
+    scrubDelta_ = t - basePos_;
+    scrubbing_ = scrub;
+    lastPos_ = basePos_ = t;
     baseQpc_ = qpcNow();
     soundSeconds_ = -1;
     waitSound_ = playing_;
@@ -152,6 +171,7 @@ void Player::seek(double t) {
 }
 
 void Player::play(double speed) {
+  cache_.enable(false);
   {
     std::lock_guard lk(mutex_);
     if (total_ <= 0) return;
@@ -159,6 +179,7 @@ void Player::play(double speed) {
     if (basePos_ >= total_ - 1e-6) basePos_ = 0;  // at the end: from the start again
     lastPos_ = basePos_;
     playing_ = true;
+    scrubbing_ = false;
     speed_ = std::clamp(speed, 0.25, 4.0);
     baseQpc_ = qpcNow();
     soundSeconds_ = -1;
@@ -257,6 +278,14 @@ ComPtr<ID3D11Texture2D> Player::acquire(PlayFrame* info) {
     if (shown_ >= 0) slots_[shown_].ready = false;
     shown_ = best;
     cv_.notify_all();
+  }
+  if (best >= 0) {
+    preview_.Reset();
+    paintedPreview_.Reset();
+  } else if (preview_) {
+    paintedPreview_ = preview_;
+    if (info) *info = previewInfo_;
+    return paintedPreview_;
   }
   if (shown_ < 0 || !slots_[shown_].texture) return nullptr;
   if (info) {
@@ -396,12 +425,11 @@ int Player::freeSlot() {
   return -1;
 }
 
-bool Player::ensureSlot(int slot, int w, int h) {
+bool Player::ensureSlot(Slot& s, int w, int h, bool forScrub) {
   // Decoding runs several frames ahead. A portrait clip must not flush the last
   // landscape frames awaiting presentation (or overwrite the currently shown one).
   outW_ = w;
   outH_ = h;
-  auto& s = slots_[slot];
   if (w == s.width && h == s.height && s.texture) return true;
   D3D11_TEXTURE2D_DESC d{};
   d.Width = static_cast<UINT>(w);
@@ -419,7 +447,7 @@ bool Player::ensureSlot(int slot, int w, int h) {
   s.texture = std::move(fresh);
   s.width = w;
   s.height = h;
-  ++generation_;
+  if (!forScrub) ++generation_;
   return true;
 }
 
@@ -432,6 +460,7 @@ bool Player::ensureProcessor(int inW, int inH, int outW, int outH) {
     inputViews_.clear();
   }
   for (auto& s : slots_) s.view.Reset();
+  for (auto& entry : history_) entry.image.view.Reset();
   D3D11_VIDEO_PROCESSOR_CONTENT_DESC cd{};
   cd.InputFrameFormat = D3D11_VIDEO_FRAME_FORMAT_PROGRESSIVE;
   cd.InputFrameRate = {30, 1};
@@ -527,14 +556,15 @@ bool Player::convertSoftware(AVFrame* f, Slot& s) {
   return true;
 }
 
-bool Player::output(int slot, AVFrame* f) {
+bool Player::output(Slot& slot, AVFrame* f, bool forScrub) {
   // At most 1920x1080 (the preview is smaller): the video processor scales on the way.
   int w = f->width, h = f->height;
-  double k = std::min({1.0, 1920.0 / std::max(w, h), 1080.0 / std::min(w, h)});
+  double k = std::min({1.0, (forScrub ? 640.0 : 1920.0) / std::max(w, h),
+                       (forScrub ? 480.0 : 1080.0) / std::min(w, h)});
   int ow = std::max(2, static_cast<int>(std::lround(w * k)) & ~1), oh = std::max(2, static_cast<int>(std::lround(h * k)) & ~1);
-  if (!ensureSlot(slot, ow, oh)) return false;
+  if (!ensureSlot(slot, ow, oh, forScrub)) return false;
   bool hw = f->format == AV_PIX_FMT_D3D11;
-  bool ok = hw ? convertHardware(f, slots_[slot]) : convertSoftware(f, slots_[slot]);
+  bool ok = hw ? convertHardware(f, slot) : convertSoftware(f, slot);
   if (!ok && hw) {
     ui::log(L"Player: the video processor failed, using software decoding");
     forceSoftware_ = true;
@@ -555,13 +585,127 @@ void Player::publish(int slot, double t, double end, int rotation, uint64_t epoc
   if (onFrame_) onFrame_();
 }
 
+Player::ScrubEntry* Player::cached(const PlayClip& clip, int index) {
+  for (auto& e : history_) {
+    if (e.index == index && e.source.lock() == clip.frames) return &e;
+  }
+  return nullptr;
+}
+
+bool Player::cacheFrame(const PlayClip& clip, int index) {
+  if (cached(clip, index)) return true;
+  ScrubEntry* entry = nullptr;
+  {
+    // Never recycle a pending picture or the texture in the current draw.
+    // No device/decoder calls under this lock: the UI can already own D2D.
+    std::lock_guard lk(mutex_);
+    for (auto& e : history_) {
+      if (e.image.texture && (e.image.texture == preview_ || e.image.texture == paintedPreview_)) continue;
+      if (!entry || e.used < entry->used) entry = &e;
+    }
+  }
+  if (!entry) return false;
+  entry->index = -1;
+  if (!output(entry->image, frame_, true)) return false;
+  entry->source = clip.frames;
+  entry->index = index;
+  entry->used = ++historyClock_;
+  return true;
+}
+
+// Keep the inter-frame dependencies we already have to decode. In reverse
+// order the next drag request can then be served without another GOP seek.
+bool Player::decodeRange(const PlayClip& clip, int first, int last, uint64_t epoch, bool warm, bool coarse) {
+  const auto& frames = *clip.frames;
+  if (first > last || first < 0 || last >= static_cast<int>(frames.size())) return false;
+  int key = first;
+  if (clip.keys && clip.keys->size() == frames.size()) {
+    while (key > 0 && !(*clip.keys)[key]) --key;
+  }
+  bool same = dec_ && openPath_ == clip.path && firstPts_ == clip.firstPts;
+  bool sequential = same && !eof_ && lastSrc_ >= 0 && lastSrc_ < frames[first] - 1e-6 &&
+                    (lastSrc_ >= frames[key] - 1e-6 || frames[first] - lastSrc_ < .1);
+  if (!same && !openClip(clip)) return false;
+  if (!sequential && !seekClip(frames[first])) return false;
+  auto began = qpcNow();
+  for (;;) {
+    {
+      std::lock_guard lk(mutex_);
+      if (quit_) return false;
+      // On a continuous drag, complete one request while newer coordinates
+      // coalesce. Let a release, edit or play command interrupt immediately.
+      if (epoch != epoch_ && (warm || !scrubbing_ || epoch < scrubStart_ ||
+          (qpcNow() - began) / qpcFreq() > .12)) return false;
+    }
+    if (decodeNext() <= 0) return false;
+    int64_t ts = frame_->best_effort_timestamp != AV_NOPTS_VALUE ? frame_->best_effort_timestamp : frame_->pts;
+    if (ts == AV_NOPTS_VALUE) {
+      av_frame_unref(frame_);
+      continue;
+    }
+    lastSrc_ = (static_cast<double>(ts) - static_cast<double>(clip.firstPts)) * av_q2d(ic_->streams[stream_]->time_base);
+    int i = frameIndex(frames, lastSrc_);
+    bool match = std::abs(frames[i] - lastSrc_) < 1e-6;
+    bool keep = match && i >= last - (coarse ? 0 : 35) && i <= last && (!warm || i >= first);
+    bool ok = !keep || cacheFrame(clip, i);
+    av_frame_unref(frame_);
+    if (!ok || lastSrc_ >= frames[last] - 1e-6) return ok && match && i == last;
+  }
+}
+
+void Player::warmBehind(const PlayClip& clip, int index, uint64_t epoch) {
+  // Refill before the pointer reaches the beginning of the cached run.
+  // A new user request preempts speculation on the next decoded picture.
+  int end = index - 1;
+  while (end >= 0 && index - end <= 12 && cached(clip, end)) --end;
+  if (end < 0 || index - end > 12 || cache_.contains(clip, end)) return;
+  int first = std::max(0, end - 29);
+  if (clip.keys && clip.keys->size() == clip.frames->size()) {
+    for (int i = end; i > first; --i) {
+      if ((*clip.keys)[i]) { first = i; break; }
+    }
+  }
+  decodeRange(clip, first, end, epoch, true);
+}
+
+bool Player::scrubFrame(const PlayClip& clip, double start, double from, uint64_t epoch, bool scrub, double delta) {
+  if (!clip.frames || clip.frames->empty()) return false;
+  int i = frameIndex(*clip.frames, from);
+  if (!cached(clip, i)) {
+    auto interrupted = [&] {
+      std::lock_guard lk(mutex_);
+      return quit_ || !scrubbing_ || epoch < scrubStart_;
+    };
+    if (cache_.read(clip, i, frame_) || (scrub && std::abs(delta) > .14 &&
+                                       cache_.jump(clip, i, frame_, interrupted))) {
+      bool ok = cacheFrame(clip, i);
+      av_frame_unref(frame_);
+      if (!ok) return false;
+    } else if (!scrub || interrupted() || !decodeRange(clip, i, i, epoch, false, delta > 0 || delta < -.14)) {
+      return false;
+    }
+  }
+  auto* entry = cached(clip, i);
+  if (!entry) return false;
+  entry->used = ++historyClock_;
+  {
+    std::lock_guard lk(mutex_);
+    if (quit_ || epoch < scrubStart_ || (epoch != epoch_ && (!scrub || !scrubbing_))) return false;
+    const auto& image = entry->image;
+    preview_ = image.texture;
+    previewInfo_ = {image.width, image.height, clip.rotation, start + from - clip.in, generation_};
+  }
+  if (onFrame_) onFrame_();
+  return true;
+}
+
 void Player::videoLoop() {
   SetThreadPriority(GetCurrentThread(), THREAD_PRIORITY_ABOVE_NORMAL);
   uint64_t seen = 0;
   for (;;) {
     uint64_t epoch;
-    bool playing;
-    double target;
+    bool playing, scrub;
+    double target, delta;
     std::vector<PlayClip> clips;
     std::vector<double> starts;
     {
@@ -570,12 +714,16 @@ void Player::videoLoop() {
       if (quit_) break;
       epoch = seen = epoch_;
       playing = playing_;
+      scrub = scrubbing_;
+      delta = scrubDelta_;
       target = basePos_;
       clips = clips_;
       starts = starts_;
     }
+    if (!scrub) cache_.endJump();
     if (clips.empty()) {
       closeClip();
+      for (auto& e : history_) e = {};
       continue;
     }
     auto stale = [&] {
@@ -604,6 +752,17 @@ void Player::videoLoop() {
     if (pc->path.empty()) {
       if (!playing || !nextClip()) continue;
     }
+    // For a release, click or frame step, a cache hit can paint immediately
+    // while full-resolution decoding starts. Only a moving drag defers it.
+    if (!playing && scrubFrame(*pc, starts[c], from, epoch, scrub, delta) && scrub) {
+      if (stale()) continue;
+      if (delta < 0 && delta >= -.14) warmBehind(*pc, frameIndex(*pc->frames, from), epoch);
+      // A stationary pointer should settle on the original picture even
+      // before button-up. Releasing bypasses this wait via a new epoch.
+      std::unique_lock lk(mutex_);
+      if (cv_.wait_for(lk, std::chrono::milliseconds(95), [&] { return quit_ || epoch_ != epoch; })) continue;
+    }
+    if (stale()) continue;
     // Scrubbing forward a little in the same clip: decode on instead of seeking again.
     // Use the same immutable epoch snapshot for the path, timestamps and frame table.
     // Splitting/removing/reordering can put a *different file* at exactly this index.
@@ -624,8 +783,8 @@ void Player::videoLoop() {
       }
       int r = decodeNext();
       if (r <= 0) {
-        // The end of this file: on to the next clip.
-        if (!nextClip()) break;
+        // A paused seek can never be satisfied by a following clip.
+        if (!playing || !nextClip()) break;
         continue;
       }
       AVStream* st = ic_->streams[stream_];
@@ -652,7 +811,7 @@ void Player::videoLoop() {
       }
       if (s >= pc->out - 1e-4) {
         av_frame_unref(frame_);
-        if (!nextClip()) break;
+        if (!playing || !nextClip()) break;
         continue;
       }
       double next = pc->out;
@@ -676,7 +835,7 @@ void Player::videoLoop() {
         }
       }
       bool hardware = frame_->format == AV_PIX_FMT_D3D11;
-      bool ok = output(slot, frame_);
+      bool ok = output(slots_[slot], frame_);
       av_frame_unref(frame_);
       if (!ok) {
         if (hardware && forceSoftware_ && openClip(*pc) && seekClip(s)) {

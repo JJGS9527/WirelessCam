@@ -121,6 +121,26 @@ test('pointer capture uses canvas coordinates and cancels on loss of focus',asyn
   ]);
 });
 
+test('a burst of playhead moves keeps the first send deadline and the final pointer sample',async()=>{
+  const h=harness();
+  h.document.hidden=false;
+  await h.tick();
+  const p={button:0,pointerId:7,clientX:122,clientY:405,ctrlKey:true,shiftKey:false};
+  h.ui.screen.emit('pointerdown',p);
+  const deadline=[...h.timers].find(([,t])=>t.fn.name==='poll' && t.ms===0);
+  assert.ok(deadline);
+  for (let x=123;x<=232;x++) h.ui.screen.emit('pointermove',{...p,clientX:x});
+  assert.ok(h.timers.has(deadline[0]), 'input must not debounce until the cursor stops');
+  assert.deepEqual((await h.tick()).events,[
+    ['down',.25,.5,true,false,0],['move',.5,.5,true,false,0]
+  ]);
+  h.ui.screen.emit('pointermove',{...p,clientX:342});
+  h.ui.screen.emit('pointerup',{...p,clientX:452});
+  assert.deepEqual((await h.tick()).events,[
+    ['move',.75,.5,true,false,0],['up',1,.5,true,false,0]
+  ]);
+});
+
 test('composition commits once and all queued text is delivered before a mode change',async()=>{
   const h=harness();
   h.meta.text=true;

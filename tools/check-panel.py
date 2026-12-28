@@ -97,7 +97,9 @@ class LocalView:
                     data = json.loads(self.session.read_text(encoding="utf-8"))
                     if data["pid"] == self.proc.pid and data.get("url"):
                         break
-                except (FileNotFoundError, json.JSONDecodeError):
+                # Windows may still have the session file exclusively open
+                # between its creation and the launcher's first flush.
+                except (FileNotFoundError, PermissionError, json.JSONDecodeError):
                     pass
             else:
                 raise RuntimeError(f"Panel did not start (code {self.proc.poll()})")

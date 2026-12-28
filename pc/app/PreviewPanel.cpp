@@ -17,6 +17,28 @@ using namespace ui;
 
 namespace {
 
+// The preview and source monitors use the same seek path as the time ruler.
+class PositionSlider final : public Slider {
+ public:
+  PositionSlider(Model& model, Editor& editor)
+      : Slider(0.f, 1.f, 0.f, [&model, &editor](float v) {
+          editor.seek(model.framePosition(v * model.timelineLength()), true);
+        }), editor_(editor) {}
+
+  bool onMouseDown(const MouseEvent& e) override {
+    if (e.button != 0) return false;
+    if (editor_.playing()) editor_.pause();
+    return Slider::onMouseDown(e);
+  }
+  void onMouseUp(const MouseEvent& e) override {
+    if (!e.cancelled) setFromX(e.pos.x);
+    editor_.finishScrub();
+  }
+
+ private:
+  Editor& editor_;
+};
+
 std::wstring zoomText(double z) {
   return fmt(L"%.2f×", z);
 }
@@ -772,7 +794,7 @@ PreviewPanel::PreviewPanel(Model& model, media::PreviewDecoder* decoder, Editor&
       button->padX = 5;
     }
   }
-  position_ = play->add<Slider>(0.f, 1.f, 0.f, [this](float v) { editor_.seek(v * model_.timelineLength()); });
+  position_ = play->add<PositionSlider>(model_, editor_);
   position_->lp.flex = 1;
   position_->lp.minSize = 40;
   if (editor_.sourceOnly()) {
@@ -787,7 +809,7 @@ PreviewPanel::PreviewPanel(Model& model, media::PreviewDecoder* decoder, Editor&
       }
     };
   }
-  timeText_ = play->add<Label>(L"00:00 / 00:00", theme::timeSmall, theme::text);
+  timeText_ = play->add<Label>(L"00:00.00 / 00:00", theme::timeSmall, theme::text);
   speed_ = play->add<Segmented>(std::vector<std::wstring>{L"0.5x", L"1x", L"2x"}, 1, [this](int i) {
     const float s[] = {0.5f, 1.f, 2.f};
     editor_.setSpeed(s[i]);
@@ -822,7 +844,9 @@ void PreviewPanel::layout() {
   liveBar_->gap = compact ? 4.f : 8.f;
   playBar_->gap = compact ? 2.f : 6.f;
   playBar_->lp.fixed = compact ? 32.f : 46.f;
-  timeText_->lp.fixed = compact ? (editor_.sourceOnly() ? 76.f : 56.f) : -1.f;
+  // Reserve a stable width: a changing readout must not move the slider
+  // beneath the pointer while it is captured.
+  timeText_->lp.fixed = compact ? 76.f : (model_.timelineLength() >= 3600 ? 148.f : 112.f);
   speed_->padX = compact ? 5.f : 10.f;
   Panel::layout();
 }
@@ -1056,9 +1080,9 @@ void PreviewPanel::paint(Canvas& c) {
   play_->setEnabled(total > 0);
   position_->setEnabled(total > 0);
   if (!position_->pressed()) position_->setValue(total > 0 ? static_cast<float>(model_.playhead / total) : 0.f);
-  auto nowText = clockText(model_.playhead, editor_.sourceOnly());
+  auto nowText = clockText(model_.playhead, true);
   auto full = nowText + L" / " + clockText(total);
-  timeText_->setText(bounds().w < 472 ? nowText : full);
+  timeText_->setText(bounds().w < 570 ? nowText : full);
   timeText_->tooltip = full;
 }
 

@@ -29,10 +29,19 @@ key N
 expect snap 0
 tap 吸附到切点
 expect snap 1
-# Scrub near the 42-second marker. Turn snapping off and return to the same x.
+# At fit zoom the 42-second marker is at x=343.56. It must snap on the
+# nearest integer pixel, without locking the next several pixels to it.
 drag 300 469 347 469
-expect playhead 42 0.04
+expect playhead 42.633333 0.001
+drag 300 469 343 469
+expect playhead 41.866667 0.001
+drag 300 469 344 469
+expect playhead 42 0.001
+drag 300 469 345 469
+expect playhead 42.266667 0.001
 key N
+drag 300 469 344 469
+expect playhead 42.066667 0.001
 drag 300 469 347 469
 # The unsnapped frame starts at floor((347-120)*189/1006*30)/30.
 expect playhead 42.633333 0.001

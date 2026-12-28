@@ -1,7 +1,7 @@
 # Wireless camera PC app: self-built C++ UI (Win32 + Direct3D 11 + Direct2D + DirectWrite) and a
 # Rust core library. Build with tools\build-pc.cmd (Visual Studio C++ tools, CMake, Ninja, cargo).
 cmake_minimum_required(VERSION 3.28)
-project(WirelessCam VERSION 0.6.5 LANGUAGES CXX)
+project(WirelessCam VERSION 0.6.6 LANGUAGES CXX)
 
 if(NOT MSVC)
   message(FATAL_ERROR "Build with Visual Studio's C++ compiler (tools\\build-pc.cmd).")
@@ -155,6 +155,7 @@ add_executable(WirelessCam WIN32
   media/Exporter.h media/Exporter.cpp
   media/MfCheck.h media/MfCheck.cpp
   media/SoundReader.h media/SoundReader.cpp
+  media/ScrubCache.h media/ScrubCache.cpp
   media/Player.h media/Player.cpp
   ${APP_RC} ${CMAKE_CURRENT_BINARY_DIR}/app.manifest)
 target_link_libraries(WirelessCam PRIVATE wcam_ui wcam_core ffmpeg bcrypt windowsapp)

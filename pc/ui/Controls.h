@@ -132,9 +132,11 @@ class Slider : public Widget {
   void onMouseUp(const MouseEvent& e) override;
   Cursor cursor() const override { return Cursor::Hand; }
 
+ protected:
+  void setFromX(float x);
+
  private:
   Rect track() const;
-  void setFromX(float x);
   float value_;
 };
 

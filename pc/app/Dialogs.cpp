@@ -81,7 +81,7 @@ void showShortcuts(Window& window) {
   item(left, L"媒体页 I / O", L"以当前帧为选区首帧或尾帧");
   item(right, L"媒体页 X / 回车", L"清除范围或加入选区");
   item(right, L"Shift + 1 – 5", L"切换媒体、拍摄、剪辑、提词、交付");
-  auto* note = dlg->add<Label>(L"拖片段两端可修剪，拖中间可调整顺序。双击标记可改名，清空名称后确认即可移除。",
+  auto* note = dlg->add<Label>(L"按住 Ctrl 拖播放头可逐帧预览。拖片段两端修剪，拖中间排序。双击标记改名，清空名称可移除。",
                                theme::fontBase, theme::dim);
   note->wrap = compact;
   note->lp.fixed = compact ? 40.f : 22.f;

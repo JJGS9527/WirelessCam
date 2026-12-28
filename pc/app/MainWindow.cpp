@@ -415,9 +415,15 @@ double MainWindow::displayedTime() const {
   return source_->active() && source_->ready() ? source_->displayedTime() : preview_->displayedTime();
 }
 
+bool MainWindow::displayedProxy() const {
+  const auto* player = source_->active() ? source_->transport().player() : editor_->player();
+  return player && (source_->active() || model_.previewMode == 1) && player->showingProxy();
+}
+
 bool MainWindow::allowPanelSwitch() const {
   return !model_.recording() && startAsked_ < 0 && !(transfers_ && transfers_->busy()) &&
-         !editor_->dragging() && !files_->dragging() && !exporting() && !importing();
+         !editor_->dragging() && !editor_->scrubbing() && !source_->transport().scrubbing() &&
+         !files_->dragging() && !exporting() && !importing();
 }
 
 bool MainWindow::injectEvent(const std::string& jsonText) {
@@ -693,7 +699,7 @@ void MainWindow::pollMic() {
 bool MainWindow::shortcut(const KeyEvent& e) {
   if (e.alt) return false;
   if (e.vk == VK_ESCAPE && (files_->cancelDrag() || timeline_->cancelDrag())) return true;
-  if (editor_->dragging() || files_->dragging()) return true;
+  if (editor_->dragging() || editor_->scrubbing() || source_->transport().scrubbing() || files_->dragging()) return true;
   if (e.vk == VK_F1) return showShortcuts(*window_), true;
   if (!e.ctrl && e.shift && e.vk >= '1' && e.vk <= '5') {
     if (!e.repeat) workspace_->select(static_cast<Workspace::Page>(e.vk - '1'));

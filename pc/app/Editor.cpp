@@ -81,6 +81,7 @@ void Editor::createPlayer(ID3D11Device* device, ID2D1Multithread* lock, std::fun
 }
 
 void Editor::switchPlayerTo(Editor& target) {
+  finishScrub();
   if (playing()) pause();
   target.player_ = std::move(player_);
   target.syncedVersion_ = -1;
@@ -256,6 +257,7 @@ void Editor::syncPlayer() {
     if (!t.live && !t.path.empty() && t.info && t.info->ok) {
       c.path = t.path;
       c.frames = std::shared_ptr<const std::vector<double>>(t.info, &t.info->frames);
+      c.keys = std::shared_ptr<const std::vector<uint8_t>>(t.info, &t.info->keys);
       c.rotation = t.info->rotation;
       c.sound = t.audio == AudioSource::Mute ? -1 : t.audio == AudioSource::Phone ? t.info->phoneAudio : t.info->pcAudio;
       c.gain = t.volume / 100.f;
@@ -265,8 +267,7 @@ void Editor::syncPlayer() {
     clips.push_back(std::move(c));
   }
   bool was = model_.playing;
-  player_->setClips(std::move(clips));
-  player_->seek(model_.playhead);
+  player_->setClips(std::move(clips), model_.playhead);
   if (was) player_->play(speed_);
 }
 
@@ -286,6 +287,8 @@ void Editor::tick() {
   syncPlayer();
   if (player_) {
     bool p = player_->playing();
+    player_->enableScrubCache(!sourceOnly() && !p && !dragging_ && !exporting_ && !model_.recording() &&
+                             model_.previewMode == 1 && !model_.takes.empty(), model_.playhead);
     if (p) model_.playhead = player_->position();
     if (model_.playing != p) {
       model_.playing = p;
@@ -296,7 +299,7 @@ void Editor::tick() {
   if (sourceOnly()) return;
   bool positionChanged = !model_.playing && (savedPosition_ != model_.playhead || savedSelection_ != model_.selectedTake);
   double elapsed = ui::nowSeconds() - lastSave_;
-  if (!model_.demo && !dragging_ && (!saveFailed_ || elapsed >= 5) &&
+  if (!model_.demo && !dragging_ && !scrubbing_ && (!saveFailed_ || elapsed >= 5) &&
       (model_.editVersion != savedVersion_ || (positionChanged && elapsed >= 1))) save();
 }
 
@@ -408,7 +411,7 @@ void Editor::togglePlay() {
     pause();
     return;
   }
-  if (model_.takes.empty() || dragging_ || model_.timelineLength() <= 0) return;
+  if (model_.takes.empty() || dragging_ || scrubbing_ || model_.timelineLength() <= 0) return;
   if (model_.playhead >= model_.timelineLength() - 1e-6) seek(0);
   if (player_) {
     syncPlayer();
@@ -427,16 +430,24 @@ void Editor::pause() {
   if (onChanged) onChanged();
 }
 
-void Editor::seek(double t) {
-  model_.playhead = std::clamp(t, 0.0, model_.timelineLength());
+void Editor::seek(double t, bool scrub) {
+  if (scrub && playing()) pause();
+  t = std::clamp(t, 0.0, model_.timelineLength());
+  if (scrub && scrubbing_ && t == model_.playhead) return;
+  model_.playhead = t;
+  scrubbing_ = scrub;
   if (player_) {
     syncPlayer();
-    player_->seek(model_.playhead);
+    player_->seek(model_.playhead, scrub);
   }
   if (onChanged) onChanged();
 }
 
-void Editor::stepFrames(int n) {
+void Editor::finishScrub() {
+  if (scrubbing_) seek(model_.playhead);
+}
+
+void Editor::stepFrames(int n, bool scrub) {
   if (model_.takes.empty() || n == 0) return;
   if (playing()) pause();
   double t = model_.playhead;
@@ -459,7 +470,7 @@ void Editor::stepFrames(int n) {
       t = p.start + (std::max(p.in, model_.frameStart(p, p.out() - 1e-4)) - p.in);
     }
   }
-  seek(t);
+  seek(t, scrub);
 }
 
 void Editor::jumpSeconds(int seconds) {
@@ -509,7 +520,7 @@ void Editor::setSpeed(float s) {
 // ---- editing
 
 bool Editor::canEdit(bool quiet) {
-  if (dragging_) return false;
+  if (dragging_ || scrubbing_) return false;
   if (model_.recording()) {
     if (!quiet) toast(L"录像时不能剪辑，停止录像后再剪。");
     return false;

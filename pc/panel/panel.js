@@ -7,6 +7,7 @@ const stage = id("stage"), screen = id("screen"), ime = id("ime");
 const mode = id("mode"), ask = id("ask");
 const ctx = screen.getContext("2d", {alpha:false});
 let stopped = false, busy = false, changing = false, fresh = true, zoom = false, timer = 0;
+let immediate = false;
 let active = 0, noticeTimer = 0, lastInput = 0, lastContact = performance.now();
 let state = {}, events = [], action = "", confirmed = false, width = 0, height = 0;
 let failures = 0, composing = false, keepFocus = false;
@@ -42,8 +43,12 @@ function fit() {
   screen.style.height = Math.floor(height * ratio) + "px";
 }
 function schedule(delay = 0) {
+  // Keep an already scheduled input poll. Moving a high-rate mouse must
+  // replace the queued coordinates without continually postponing delivery.
+  if (stopped || busy || immediate) return;
   clearTimeout(timer);
-  if (!stopped && !busy) timer = setTimeout(poll,delay);
+  immediate = delay === 0;
+  timer = setTimeout(poll,delay);
 }
 function send(event) {
   if (stopped || changing || action || ask.open || !id("cover").hidden || state.desktop) return;
@@ -232,6 +237,8 @@ async function drawFrame(buf, offset) {
   image.close();
 }
 async function poll() {
+  immediate = false;
+  timer = 0;
   if (stopped || busy) return;
   // A tab may be created before the thread becomes visible. Establish its
   // session and draw one frame, then suspend requests until it is shown.
