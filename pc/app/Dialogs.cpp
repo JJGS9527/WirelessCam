@@ -87,7 +87,7 @@ void showShortcuts(Window& window) {
   note->lp.fixed = compact ? 40.f : 22.f;
   auto* bottom = dlg->add<Box>(Box::Dir::Row, 10.f);
   bottom->lp.fixed = 28;
-  bottom->add<Label>(L"投屏时按空格开始或停止录像，按回车拍照。录制中按 M 直接打点。", theme::fontBase, theme::text);
+  bottom->add<Label>(L"投屏时按空格开始或停止录像，回车拍照，M 打点，P 叠加提词。", theme::fontBase, theme::text);
   bottom->add<Spacer>();
   auto* close = bottom->add<Button>(L"关闭", [&window] { window.closePopup(); });
   close->padX = 18;

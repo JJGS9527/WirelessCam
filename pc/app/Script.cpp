@@ -393,8 +393,18 @@ bool ScriptRunner::run(const std::wstring& line, double* waitSeconds) {
       got = m.caps.hasTorch ? 1 : 0;
     } else if (key == L"cameraReady") {
       got = m.cameraReady() ? 1 : 0;
+    } else if (key == L"focusPoint") {
+      got = m.hasFocusPoint ? 1 : 0;
     } else if (key == L"draft") {
       got = m.prompt.editing ? 1 : 0;
+    } else if (key == L"promptOverlay") {
+      got = m.prompt.overlay ? 1 : 0;
+    } else if (key == L"promptOverlayVisible") {
+      got = m.prompt.overlayVisible ? 1 : 0;
+    } else if (key == L"promptProgress") {
+      got = m.prompt.progress;
+    } else if (key == L"promptOverlayY") {
+      got = m.prompt.overlayY;
     } else if (key == L"promptPlaying") {
       got = m.prompt.playing ? 1 : 0;
     } else if (key == L"paragraphs") {

@@ -31,6 +31,8 @@ class PreviewPanel : public Panel {
   void setSourceRange(double in, double out);
   void updateInfo();          // header text: picture size, frame rate, latency (twice a second)
 
+  std::function<void()> onTogglePrompt;
+  std::function<void(bool)> onPromptChange;
   std::function<void()> onRecord;
   std::function<void()> onModeChanged;
   std::function<void()> onPhoto;
@@ -73,6 +75,7 @@ class PreviewPanel : public Panel {
   ui::Widget* shutter_;
   ui::Widget* record_;
   ui::Button* grid_;
+  ui::Button* promptButton_;
   ui::Button* play_;
   ui::Slider* position_;
   ui::Label* timeText_;

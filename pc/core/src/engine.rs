@@ -296,6 +296,9 @@ struct Manager {
     auto: bool,
     /// Addresses that asked for a pairing code; not tried automatically until the user acts.
     need_pin: Vec<String>,
+    // An explicit click on a remembered, currently offline phone waits for its installation
+    // to reappear. Never dial its former address or silently switch to a different phone.
+    requested_hint: Option<String>,
     found: Vec<Found>,
     next_discovery: Instant,
     rounds: u32,
@@ -314,6 +317,7 @@ impl Manager {
             discovering: false,
             auto: true,
             need_pin: Vec::new(),
+            requested_hint: None,
             found: Vec::new(),
             next_discovery: Instant::now(),
             rounds: 0,
@@ -428,9 +432,23 @@ impl Manager {
                 }
                 self.need_pin.retain(|x| *x != ip);
                 self.auto = true;
-                self.start_connect(ip, pin, true);
+                self.requested_hint = None;
+                if pin.is_empty() && !self.found.iter().any(|f| f.ip == ip) {
+                    let st = self.store.lock().unwrap();
+                    self.requested_hint = st.phones.iter()
+                        .find(|p| p.ip == ip && !p.hint.is_empty())
+                        .map(|p| p.hint.clone());
+                }
+                if self.requested_hint.is_some() {
+                    self.connecting = None;
+                    self.next_discovery = Instant::now();
+                    self.state("searching", "", "正在查找已配对手机的当前地址…");
+                } else {
+                    self.start_connect(ip, pin, true);
+                }
             }
             Cmd::Disconnect => {
+                self.requested_hint = None;
                 self.auto = false;
                 self.connecting = None;
                 if let Some(c) = self.conn.take() {
@@ -452,6 +470,9 @@ impl Manager {
                 let mut st = self.store.lock().unwrap();
                 let hint = self.found.iter().find(|f| f.ip == ip).map_or("", |f| f.hint.as_str());
                 st.forget(&ip, hint);
+                if self.requested_hint.as_ref().is_some_and(|id| !st.phones.iter().any(|p| p.hint == *id)) {
+                    self.requested_hint = None;
+                }
                 st.save();
                 drop(st);
                 self.phones_event();
@@ -470,12 +491,14 @@ impl Manager {
                     self.found
                         .iter()
                         .filter(|f| !self.need_pin.contains(&f.ip))
+                        .filter(|f| self.requested_hint.as_ref().is_none_or(|id| *id == f.hint))
                         .filter_map(|f| st.paired(&f.ip, &f.name, &f.hint).map(|p| (p.last_ms, f)))
                         .max_by_key(|(last, _)| *last)
                         .map(|(_, f)| f.ip.clone())
                         // Only old clients lack an installation hint. Do not override a conflicting reply.
                         .or_else(|| {
                             st.last()
+                                .filter(|_| self.requested_hint.is_none())
                                 .filter(|p| p.hint.is_empty() && self.rounds % 2 == 0 && !self.need_pin.contains(&p.ip))
                                 .filter(|p| !self.found.iter().any(|f| f.ip == p.ip))
                                 .map(|p| p.ip.clone())
@@ -483,6 +506,9 @@ impl Manager {
                 };
                 match target {
                     Some(ip) => self.start_connect(ip, String::new(), false),
+                    None if self.requested_hint.is_some() => {
+                        self.state("searching", "", "正在等待这台手机上线，请打开手机端。")
+                    }
                     None => self.state("searching", "", ""),
                 }
             }
@@ -535,6 +561,7 @@ impl Manager {
     }
 
     fn connected(&mut self, ip: String, found_name: String, stream: TcpStream, mut welcome: Value) {
+        self.requested_hint = None;
         let model = welcome["device"]["model"].as_str().map(str::to_string).unwrap_or(found_name);
         let hint = net::pairing_hint(&model, &welcome);
         // A known PC gets its token back in welcome; if not, the stored one is still valid.
@@ -610,6 +637,77 @@ mod manager_tests {
     fn manager() -> Manager {
         let shared = Arc::new(Shared::new(Callbacks { user: std::ptr::null_mut(), wake: None, video: None }));
         Manager::new(shared, Arc::new(Mutex::new(Store::load(None))), mpsc::channel().0)
+    }
+
+    #[test]
+    fn moved_android_reconnects_on_a_new_address() {
+        // Exercise the real hello/welcome handshake without a microphone, LAN, or user state.
+        let mut m = manager();
+        let (tx, rx) = mpsc::channel();
+        m.tx = tx;
+        let old = "192.0.2.75";
+        let id = "android:123456789abc";
+        m.store.lock().unwrap().remember("Phone", old, id, "test-pairing", 1);
+        let peer = std::net::TcpListener::bind(("127.0.0.1", 0)).unwrap();
+        let mut moved = net::parse_reply(
+            br#"{"service":"wirelesscam","name":"Phone","pairingHint":"123456789ABC"}"#,
+            "127.0.0.1".parse().unwrap(),
+        ).unwrap();
+        moved.control_port = peer.local_addr().unwrap().port();
+        let other = Found { ip: old.into(), hint: "android:abababababab".into(), ..moved.clone() };
+        m.handle(Cmd::Discovered(vec![other.clone()]));
+        assert!(m.connecting.is_none(), "same model at the old address must not receive a credential");
+        m.handle(Cmd::Discovered(vec![other, moved]));
+        assert!(m.connecting.is_some());
+        peer.set_nonblocking(true).unwrap();
+        let limit = Instant::now() + Duration::from_secs(4);
+        let mut phone = loop {
+            match peer.accept() {
+                Ok((stream, _)) => break stream,
+                Err(e) if e.kind() == std::io::ErrorKind::WouldBlock && Instant::now() < limit => {
+                    std::thread::sleep(Duration::from_millis(10));
+                }
+                Err(e) => panic!("no connection to the rediscovered phone: {e}"),
+            }
+        };
+        phone.set_read_timeout(Some(Duration::from_secs(3))).unwrap();
+        let (kind, bytes) = net::read_frame(&mut phone).unwrap();
+        assert_eq!(kind, FRAME_JSON);
+        let hello: Value = serde_json::from_slice(&bytes).unwrap();
+        assert_eq!(hello["type"], "hello");
+        assert_eq!(hello["token"], "test-pairing");
+        assert_eq!(hello["pin"], "");
+        net::write_frame(&mut phone, FRAME_JSON,
+            br#"{"type":"welcome","device":{"model":"Phone"},"pairingHint":"123456789abc"}"#).unwrap();
+        m.handle(rx.recv_timeout(Duration::from_secs(4)).unwrap());
+        assert!(m.conn.is_some());
+        {
+            let st = m.store.lock().unwrap();
+            assert_eq!(st.phones.len(), 1);
+            assert_eq!(st.phones[0].ip, "127.0.0.1");
+            assert_eq!(st.phones[0].hint, id);
+        }
+        m.handle(Cmd::Disconnect);
+    }
+
+    #[test]
+    fn refind_offline_phone_waits_for_that_installation_only() {
+        let mut m = manager();
+        let old = "192.0.2.8";
+        let id = "android:123456789abc";
+        m.store.lock().unwrap().remember("Phone", old, id, "one", 1);
+        m.store.lock().unwrap().remember("Phone", "192.0.2.9", "android:abcdabcdabcd", "two", 2);
+        m.handle(Cmd::Connect { ip: old.into(), pin: String::new() });
+        assert_eq!(m.requested_hint.as_deref(), Some(id));
+        assert!(m.connecting.is_none());
+        m.handle(Cmd::Discovered(vec![Found {
+            ip: "127.0.0.1".into(), name: "Phone".into(), hint: "android:abcdabcdabcd".into(),
+            control_port: 1, version: String::new(),
+        }]));
+        assert!(m.connecting.is_none());
+        m.handle(Cmd::Disconnect);
+        assert!(m.requested_hint.is_none());
+        assert!(!m.auto);
     }
 
     #[test]

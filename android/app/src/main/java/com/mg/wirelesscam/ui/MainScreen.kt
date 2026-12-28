@@ -247,7 +247,7 @@ class MainScreen(
         }
         wait.addView(pins, block(10))
         wait.addView(
-            text("电脑会自动找到同一 Wi‑Fi 里的这台手机。第一次连接时，在电脑上输入配对码。", 13.5f, DIM).apply {
+            text("首次连接时，在电脑上输入配对码。以后打开本应用，电脑会在同一 Wi‑Fi 下自动寻找这台手机，地址变了也能重连。", 13.5f, DIM).apply {
                 setLineSpacing(0f, 1.25f)
             },
             block(16),

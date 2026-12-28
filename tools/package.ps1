@@ -66,6 +66,7 @@ foreach ($notice in 'LICENSE','THIRD_PARTY_NOTICES.md') {
   Copy-Item -LiteralPath (Join-Path $root $notice) -Destination $stage
 }
 Copy-Item -LiteralPath (Join-Path $root 'docs\quick-start.md') -Destination (Join-Path $stage '使用说明.md')
+Copy-Item -LiteralPath (Join-Path $root 'docs\preview-prompter.jpg') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'open-codex-panel.ps1') -Destination $stage
 Set-Content -LiteralPath (Join-Path $stage '复制 Codex 面板地址.cmd') -Encoding ascii -Value @(
   '@echo off',
@@ -102,6 +103,7 @@ function Test-PackageUI([string]$ScriptName, [string]$FolderName, [string]$Mode 
   "Test report $log"
 }
 Test-PackageUI 'ui-workspace' 'smoke'
+Test-PackageUI 'ui-prompt-overlay' 'prompt'
 Test-PackageUI 'ui-framing' 'framing'
 if ($IncludeIOS) {
   Test-PackageUI 'ui-iphone' 'iphone'

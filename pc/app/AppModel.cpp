@@ -94,12 +94,20 @@ std::wstring phoneName(const std::string& model) {
 
 float PromptState::charsPerSecond() const { return 1.5f * std::pow(2.f, speed * 3.f); }
 
+void PromptState::toggleScroll() {
+  if (editing) return;
+  playing = !playing;
+  if (playing && progress >= 1) progress = 0;
+  lastTick = 0;
+}
+
 std::wstring PromptState::speedText() const {
   float cps = charsPerSecond();
   return cps < 9.95f ? ui::fmt(L"%.1f 字/秒", cps) : ui::fmt(L"%.0f 字/秒", cps);
 }
 
 std::wstring PromptState::joined() const {
+  if (revision) return originalText;
   std::wstring out;
   for (const auto& p : paragraphs) {
     if (!out.empty()) out += L'\n';
@@ -109,10 +117,14 @@ std::wstring PromptState::joined() const {
 }
 
 void PromptState::setText(const std::wstring& text) {
+  ++revision;
+  originalText = text;
+  wordInteriors.clear();
+  lastTick = 0;
   paragraphs.clear();
   size_t start = 0;
   while (start <= text.size()) {
-    size_t end = text.find(L'\n', start);
+    size_t end = text.find_first_of(L"\r\n\u2028\u2029", start);
     if (end == std::wstring::npos) end = text.size();
     std::wstring line = text.substr(start, end - start);
     size_t a = line.find_first_not_of(L" \t\u3000");

@@ -588,10 +588,16 @@ void Canvas::fillEllipse(Point center, float rx, float ry, Color c) {
   dc_->FillEllipse(D2D1::Ellipse({center.x, center.y}, rx, ry), brush(c));
 }
 
-void Canvas::fillLinear(const Rect& r, float radius, Point from, Point to, std::initializer_list<Stop> s) {
-  if (r.empty()) return;
+ComPtr<ID2D1LinearGradientBrush> Canvas::linearBrush(Point from, Point to, std::initializer_list<Stop> s) {
   ComPtr<ID2D1LinearGradientBrush> b;
   dc_->CreateLinearGradientBrush(D2D1::LinearGradientBrushProperties({from.x, from.y}, {to.x, to.y}), stops(s), &b);
+  return b;
+}
+
+void Canvas::fillLinear(const Rect& r, float radius, Point from, Point to, std::initializer_list<Stop> s) {
+  if (r.empty()) return;
+  auto b = linearBrush(from, to, s);
+  if (!b) return;
   if (radius > 0) {
     dc_->FillRoundedRectangle(D2D1::RoundedRect(d2dRect(r), radius, radius), b.Get());
   } else {

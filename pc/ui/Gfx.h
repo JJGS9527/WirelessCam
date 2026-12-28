@@ -146,6 +146,7 @@ class Canvas {
   void popTransform();
 
   ID2D1SolidColorBrush* brush(Color c);
+  ComPtr<ID2D1LinearGradientBrush> linearBrush(Point from, Point to, std::initializer_list<Stop> s);
 
  private:
   ID2D1GradientStopCollection* stops(std::initializer_list<Stop> s);

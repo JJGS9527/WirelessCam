@@ -128,6 +128,8 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
       p.speed = static_cast<float>(std::clamp(draft["speed"].num(p.speed), 0., 1.));
       p.fontSize = static_cast<float>(std::clamp(draft["fontSize"].num(p.fontSize), 12., 64.));
       p.autoStart = draft["autoStart"].b(p.autoStart);
+      p.overlay = draft["overlay"].b(false);
+      p.overlayY = static_cast<float>(std::clamp(draft["overlayY"].num(0), 0., 1.));
     }
   }
 
@@ -308,6 +310,12 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
   prompt_->onPopOut = [this] { popOutPrompt(); };
   prompt_->onPopIn = [this] { popInPrompt(); };
   prompt_->onSave = [this] { saveNow(); };
+  prompt_->onRefresh = [this] {
+    preview_->invalidate();
+    if (promptWindow_) promptWindow_->invalidate();
+  };
+  preview_->onTogglePrompt = [this] { prompt_->toggleOverlay(); };
+  preview_->onPromptChange = [this](bool persist) { prompt_->refresh(persist); };
   window_->onShortcut = [this](const KeyEvent& e) { return shortcut(e); };
   window_->onCloseRequest = [this] {
     if (!editor_->exporting()) return true;
@@ -736,6 +744,10 @@ bool MainWindow::shortcut(const KeyEvent& e) {
     }
     return false;
   }
+  if (!playback && !e.shift && !e.alt && e.vk == 'P') {
+    if (!e.repeat) prompt_->toggleOverlay();
+    return true;
+  }
   if (e.vk == VK_F5) return files_->onRefresh(), true;
   if (e.vk == 'N') {
     if (!e.repeat) timeline_->toggleSnap();
@@ -834,9 +846,9 @@ void MainWindow::popOutPrompt() {
   o.quitOnClose = false;
   promptWindow_ = std::make_unique<Window>(o);
   auto root = std::make_unique<Box>(Box::Dir::Column);
-  auto* view = root->add<TeleprompterView>(model_.prompt, 2.f, Color::rgb(0x101114));
+  auto* view = root->add<TeleprompterView>(model_.prompt, TeleprompterView::Style::Popout);
   view->lp.flex = 1;
-  view->clickToggles = true;
+  view->onChanged = [this](bool persist) { prompt_->refresh(persist); };
   promptWindow_->setRoot(std::move(root));
   promptWindow_->onShortcut = [this](const KeyEvent& e) { return shortcut(e); };
   promptWindow_->onClosed = [this] {

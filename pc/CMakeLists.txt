@@ -1,7 +1,7 @@
 # Wireless camera PC app: self-built C++ UI (Win32 + Direct3D 11 + Direct2D + DirectWrite) and a
 # Rust core library. Build with tools\build-pc.cmd (Visual Studio C++ tools, CMake, Ninja, cargo).
 cmake_minimum_required(VERSION 3.28)
-project(WirelessCam VERSION 0.6.4 LANGUAGES CXX)
+project(WirelessCam VERSION 0.6.5 LANGUAGES CXX)
 
 if(NOT MSVC)
   message(FATAL_ERROR "Build with Visual Studio's C++ compiler (tools\\build-pc.cmd).")
@@ -137,6 +137,7 @@ add_executable(WirelessCam WIN32
   app/PreviewPanel.h app/PreviewPanel.cpp
   app/SourceMonitor.h app/SourceMonitor.cpp
   app/PromptPanel.h app/PromptPanel.cpp
+  app/PromptLayout.h app/PromptLayout.cpp
   app/ControlPanel.h app/ControlPanel.cpp
   app/TimelinePanel.h app/TimelinePanel.cpp
   app/ClipPanel.h app/ClipPanel.cpp
@@ -156,7 +157,7 @@ add_executable(WirelessCam WIN32
   media/SoundReader.h media/SoundReader.cpp
   media/Player.h media/Player.cpp
   ${APP_RC} ${CMAKE_CURRENT_BINARY_DIR}/app.manifest)
-target_link_libraries(WirelessCam PRIVATE wcam_ui wcam_core ffmpeg bcrypt)
+target_link_libraries(WirelessCam PRIVATE wcam_ui wcam_core ffmpeg bcrypt windowsapp)
 set_target_properties(WirelessCam PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 add_custom_command(TARGET WirelessCam POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:WirelessCam>
@@ -164,7 +165,7 @@ add_custom_command(TARGET WirelessCam POST_BUILD
 
 # Explicit QA target. No network client or microphone is started in these tests.
 add_executable(WirelessCamChecks EXCLUDE_FROM_ALL
-  tests/StateTests.cpp app/AppModel.cpp app/Json.cpp app/Transfers.cpp
+  tests/StateTests.cpp app/AppModel.cpp app/Json.cpp app/Transfers.cpp app/PromptLayout.cpp
   media/Merger.cpp media/MediaInfo.cpp)
-target_link_libraries(WirelessCamChecks PRIVATE wcam_ui wcam_core ffmpeg)
+target_link_libraries(WirelessCamChecks PRIVATE wcam_ui wcam_core ffmpeg windowsapp)
 add_dependencies(WirelessCamChecks WirelessCam)

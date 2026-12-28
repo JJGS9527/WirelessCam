@@ -27,6 +27,8 @@ class Discovery(
 ) {
     @Volatile
     private var socket: DatagramSocket? = null
+    @Volatile
+    private var stopped = false
     private var multicastLock: WifiManager.MulticastLock? = null
     private var nsdListener: NsdManager.RegistrationListener? = null
 
@@ -42,23 +44,30 @@ class Discovery(
         }
         thread(name = "discovery", isDaemon = true) {
             try {
-                val s = DatagramSocket(null)
-                s.reuseAddress = true
-                s.broadcast = true
-                s.bind(InetSocketAddress(port))
-                socket = s
-                val buf = ByteArray(512)
-                while (!s.isClosed) {
-                    val p = DatagramPacket(buf, buf.size)
-                    s.receive(p)
-                    val msg = String(p.data, 0, p.length, Charsets.UTF_8)
-                    if (msg.startsWith("WCAM_DISCOVER")) {
-                        val reply = info().toString().toByteArray(Charsets.UTF_8)
-                        s.send(DatagramPacket(reply, reply.size, p.address, p.port))
+                DatagramSocket(null).use { s ->
+                    socket = s
+                    if (stopped) return@thread
+                    s.reuseAddress = true
+                    s.broadcast = true
+                    s.bind(InetSocketAddress(port))
+                    val buf = ByteArray(512)
+                    val reply = info().toString().toByteArray(Charsets.UTF_8)
+                    while (!s.isClosed) {
+                        val p = DatagramPacket(buf, buf.size)
+                        s.receive(p)
+                        val msg = String(p.data, 0, p.length, Charsets.UTF_8)
+                        if (msg.startsWith("WCAM_DISCOVER")) {
+                            try {
+                                s.send(DatagramPacket(reply, reply.size, p.address, p.port))
+                            } catch (e: java.io.IOException) {
+                                // A route can vanish between receive and reply. Keep listening.
+                                if (!stopped) AppLog.w(TAG, "discovery reply unavailable: ${e.message}")
+                            }
+                        }
                     }
                 }
             } catch (e: Exception) {
-                if (socket?.isClosed != true) AppLog.w(TAG, "discovery stopped: ${e.message}")
+                if (!stopped) AppLog.w(TAG, "discovery stopped: ${e.message}")
             }
         }
         registerNsd()
@@ -76,7 +85,8 @@ class Discovery(
         try {
             val nsd = ctx.getSystemService(NsdManager::class.java)
             val si = NsdServiceInfo().apply {
-                serviceName = "WirelessCam ${Build.MODEL}"
+                // The public installation hint also distinguishes two phones of the same model.
+                serviceName = "WirelessCam-$pairingHint"
                 serviceType = "_wirelesscam._tcp"
                 setPort(controlPort)
             }
@@ -101,6 +111,7 @@ class Discovery(
     }
 
     fun stop() {
+        stopped = true
         try {
             socket?.close()
         } catch (_: Exception) {

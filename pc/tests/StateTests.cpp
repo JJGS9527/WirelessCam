@@ -1,5 +1,6 @@
 // Local integration tests. All core commands go to a vector, never to a phone.
 #include "app/AppModel.h"
+#include "app/PromptLayout.h"
 #include "app/Transfers.h"
 
 #include <algorithm>
@@ -20,6 +21,50 @@ namespace {
 
 void check(bool condition, const char* description) {
   if (!condition) throw std::runtime_error(description);
+}
+
+void promptTests() {
+  auto display = [](std::wstring_view text, float width) {
+    std::vector<DWRITE_CLUSTER_METRICS> glyphs;
+    for (size_t i = 0; i < text.size();) {
+      DWRITE_CLUSTER_METRICS g{};
+      g.length = (text[i] >= 0xd800 && text[i] < 0xdc00) ? 2 : 1;
+      g.width = 1;
+      g.canWrapLineAfter = 1;
+      glyphs.push_back(g);
+      i += g.length;
+    }
+    auto result = app::wrapPrompt(text, glyphs, width);
+    if (result.empty()) result = text;
+    auto recovered = result;
+    std::erase(recovered, L'\n');
+    check(recovered == text, "soft wrapping changed prompt contents");
+    return result;
+  };
+  check(display(L"大家好。开拍吗？开始吧！", 60) == L"大家好。\n开拍吗？\n开始吧！",
+        "short sentences were merged");
+  check(display(L"他说：“开始吗？！”真的……好。", 36) == L"他说：“开始吗？！”\n真的……\n好。",
+        "quotes or repeated stops left behind");
+  check(display(L"放大到1.25倍。比例16:9！版本v0.2.7。", 16) ==
+        L"放大到1.25倍。\n比例16:9！\n版本v0.2.7。", "decimal or ratio separated");
+  check(display(L"Visit example.com. Ask Dr. Chen! OK?", 25) ==
+        L"Visit example.com. \nAsk Dr. Chen! \nOK?", "English sentence breaks");
+  check(display(L"看着镜头，慢慢读下去。", 7) == L"看着镜头，\n慢慢读下去。",
+        "wrong break inside long sentence");
+  check(display(L"看着镜头，慢慢读下去。", 12) == L"看着镜头，慢慢读下去。",
+        "unneeded break at comma");
+  check(display(L"一二三四五六七八。", 8) == L"一二三四\n五六七八。",
+        "unbalanced wrap left one punctuation mark");
+  const auto mixed = display(L"用16:9拍摄1.25倍画面。", 7);
+  check(mixed.find(L"16:9") != mixed.npos && mixed.find(L"1.25") != mixed.npos,
+        "broke numeric token on narrow screen");
+  check(display(L"你🎥好！", 1).find(L"🎥") != std::wstring::npos, "split a surrogate pair");
+  app::PromptState prompt;
+  const std::wstring draft = L"  第一段。第二句！ \r\n\r\n　最后一行。\n";
+  prompt.setText(draft);
+  check(prompt.joined() == draft && prompt.paragraphs.size() == 2 &&
+        prompt.paragraphs[0] == L"第一段。第二句！", "raw draft or manual paragraph break lost");
+  std::cout << "PASS prompt sentences, punctuation, balanced lines, clusters and original draft\n";
 }
 
 struct Run {
@@ -308,6 +353,7 @@ int wmain(int argc, wchar_t** argv) {
   try {
     const fs::path dir = fs::absolute(argv[2]);
     check(fs::create_directories(dir), "use a new test directory");
+    promptTests();
     editTests();
     beautyTests();
     framingTests();

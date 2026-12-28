@@ -104,7 +104,7 @@ class CamService : Service() {
             isBusy = { name -> controller?.recordingFileName() == name },
             onDeleted = { },
         ).also { it.start() }
-        discovery = Discovery(this, DISCOVERY_PORT, CONTROL_PORT, HTTP_PORT, versionName(), prefs.pairingHint).also { it.start() }
+        discovery = startDiscovery()
 
         orientation = object : OrientationEventListener(this) {
             override fun onOrientationChanged(o: Int) {
@@ -217,8 +217,18 @@ class CamService : Service() {
         }
     }
 
+    private fun startDiscovery() =
+        Discovery(this, DISCOVERY_PORT, CONTROL_PORT, HTTP_PORT, versionName(), prefs.pairingHint).also { it.start() }
+
     private fun deviceStatus() {
-        AppState.ipAddress = wifiIp()
+        val currentIp = wifiIp()
+        if (currentIp.isNotEmpty() && currentIp != AppState.ipAddress) {
+            // Republish on the new LAN after DHCP renewal or a Wi-Fi switch. Do not restart
+            // the camera, encoder or an active transfer when the network interface changes.
+            discovery.stop()
+            discovery = startDiscovery()
+        }
+        AppState.ipAddress = currentIp
         val bat = registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
         val level = bat?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
         val scale = bat?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100

@@ -1,4 +1,5 @@
 #include "app/PreviewPanel.h"
+#include "app/PromptPanel.h"
 #include "app/DemoScene.h"
 #include "app/Editor.h"
 #include "app/Dialogs.h"
@@ -126,7 +127,14 @@ class Stack : public Widget {
 // The video picture with its overlays. Click to focus, double click for autofocus again.
 class VideoView : public Widget {
  public:
-  VideoView(Model& m, media::PreviewDecoder* decoder, Editor& editor) : model_(m), decoder_(decoder), editor_(editor) {}
+  VideoView(Model& m, media::PreviewDecoder* decoder, Editor& editor, PreviewPanel& panel)
+      : model_(m), decoder_(decoder), editor_(editor) {
+    if (!editor_.sourceOnly()) {
+      prompt_ = add<TeleprompterView>(m.prompt, TeleprompterView::Style::Overlay);
+      prompt_->setVisible(false);
+      prompt_->onChanged = [&panel](bool persist) { if (panel.onPromptChange) panel.onPromptChange(persist); };
+    }
+  }
 
   double latencySeconds() const { return latency_; }
   double displayedTime() const { return displayedTime_; }
@@ -201,6 +209,13 @@ class VideoView : public Widget {
     }
 
     bool picture = bmp || play || standIn;
+    // The script is a monitor child, outside the video transform and all capture/export paths.
+    if (prompt_) {
+      const bool show = picture && b.w >= 128 && b.h >= 64 && model_.showPromptOverlay();
+      model_.prompt.overlayVisible = show;
+      prompt_->setVisible(show);
+      if (show) prompt_->placeOverlay(b, f);
+    }
     displayedTime_ = bmp ? lastPts_ / 1.e6 : play ? playbackTime_ : -1.;
     if (live && model_.grid && picture) {
       Color g = Color::rgb(0xffffff, 0.18f);
@@ -453,6 +468,11 @@ class VideoView : public Widget {
       }
       c.strokeRound(box, 3, color, 2);
       Rect lr{box.cx() - 70, box.b() + 4, 140, 16};
+      if (prompt_ && prompt_->visible() && prompt_->bounds().intersects(lr)) {
+        // A tap through the script still needs visible focus feedback.
+        const Rect strip = prompt_->bounds();
+        lr.y = strip.b() + 3 + lr.h <= f.b() ? strip.b() + 3 : strip.y - lr.h - 3;
+      }
       c.text(label, {lr.x + 1, lr.y + 1, lr.w, lr.h}, theme::fontTiny, Color::rgb(0x000000, 0.8f), Align::Center);
       c.text(label, lr, theme::fontTiny, color, Align::Center);
       if (now - model_.focusAt < 0.35) animate();  // switch from "正在对焦" on time
@@ -481,6 +501,7 @@ class VideoView : public Widget {
     c.textWrapped(status, f.inset(12), theme::fontBase, theme::dim, Align::Center);
   }
 
+  TeleprompterView* prompt_ = nullptr;
   Model& model_;
   media::PreviewDecoder* decoder_;
   Editor& editor_;
@@ -521,7 +542,7 @@ class ConnectOverlay : public Box {
           message = L"点“连接”。第一次连接时，要输入手机上显示的 6 位配对码。";
         } else {
           title = L"正在查找手机…";
-          message = L"请在手机上打开“无线相机”，并连到和这台电脑相同的 Wi‑Fi。";
+          message = L"请在手机上打开“无线相机”，连接相同 Wi‑Fi。已配对的新版手机会自动重连。";
         }
         if (!model_.connMessage.empty()) message = model_.connMessage + L"\n" + message;
         break;
@@ -561,7 +582,7 @@ class ConnectOverlay : public Box {
       text->lp.crossSize = 36;
       text->add<Label>(phoneName(p.name), theme::fontBold, theme::text)->lp.fixed = 18;
       std::wstring detail = widen(p.ip) + L" · ";
-      detail += p.online ? (p.paired ? L"已配对" : L"还没有配对") : L"不在线（以前连接过）";
+      detail += p.online ? (p.paired ? L"已配对" : L"还没有配对") : L"上次地址 · 等待上线";
       text->add<Label>(detail, theme::fontTiny, theme::dim)->lp.fixed = 16;
       row->addChild(std::move(text));
       if (!p.online && p.paired) {
@@ -572,9 +593,10 @@ class ConnectOverlay : public Box {
         forget->textColor = theme::dim;
         forget->tooltip = L"不再自动连接这台手机，下次连接要重新输入配对码";
       }
-      auto* connect = row->add<Button>(L"连接", [this, p] {
+      auto* connect = row->add<Button>(p.online ? L"连接" : L"重找", [this, p] {
         if (panel_.onConnectPhone) panel_.onConnectPhone(p);
       });
+      if (!p.online) connect->tooltip = L"重新查找这台已配对的手机，地址变化后也能识别新版手机端";
       connect->setOn(p.online);
       connect->padX = 16;
       connect->lp.crossSize = 28;
@@ -668,11 +690,14 @@ PreviewPanel::PreviewPanel(Model& model, media::PreviewDecoder* decoder, Editor&
   info_ = header()->add<Label>(L"", theme::fontSmall, theme::dim);
   info_->align = Align::End;
   info_->lp.flex = 1.15f;  // changing text only repaints, never moves the layout
+  promptButton_ = header()->add<Button>(L"叠加提词", [this] { if (onTogglePrompt) onTogglePrompt(); });
+  promptButton_->padX = 5;
+  promptButton_->tooltip = L"在投屏画面上显示提词（P），不写入成片";
 
   auto body = std::make_unique<Box>(Box::Dir::Column, 8.f, Insets::all(8));
   auto stack = std::make_unique<Stack>();
   stack->lp.flex = 1;
-  video_ = stack->add<VideoView>(model_, decoder_, editor_);
+  video_ = stack->add<VideoView>(model_, decoder_, editor_, *this);
   auto connections = std::make_unique<ConnectOverlay>(model_, *this);
   overlay_ = connections.get();
   stack->add<ScrollView>(std::move(connections));
@@ -806,6 +831,8 @@ void PreviewPanel::setMode(int mode) {
   if (model_.recording() && !model_.offline) mode = 0;
   if (model_.offline) mode = 1;
   source_->setVisible(mode == 1);
+  promptButton_->setVisible(mode == 0 && !editor_.sourceOnly());
+  if (mode != 0) model_.prompt.overlayVisible = false;
   model_.previewMode = mode;
   if (mode == 0 && editor_.playing()) editor_.pause();
   if (mode == 0) model_.playing = false;
@@ -914,6 +941,7 @@ void PreviewPanel::updateEnabled() {
 }
 
 void PreviewPanel::connectionChanged() {
+  if (!model_.cameraReady()) model_.prompt.overlayVisible = false;
   bool show = !model_.connected() && model_.previewMode == 0;
   overlay_->parent()->setVisible(show);
   if (show) overlay_->rebuild();
@@ -1001,6 +1029,7 @@ void PreviewPanel::updateInfo() {
 }
 
 void PreviewPanel::paint(Canvas& c) {
+  promptButton_->setOn(model_.prompt.overlay);
   Panel::paint(c);
   // Timeline playback runs in real time while this panel is painted.
   double& last = lastPlay_;

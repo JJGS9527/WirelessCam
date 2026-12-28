@@ -1,0 +1,97 @@
+# The overlay is opt-in, mirrors the existing prompt, and is confined to the live video view.
+size 1440 900
+wait 600
+expect cameraReady 1
+expect promptOverlay 0
+expect promptOverlayVisible 0
+tap 在投屏画面上显示提词
+expect promptOverlay 1
+expect promptOverlayVisible 1
+shot 01-overlay
+# Click through the text, leaving playback alone. Double click restores autofocus.
+dblclick 575 180
+expect focusPoint 0
+wait 600
+click 575 180
+expect focusPoint 1
+expect promptPlaying 0
+wheel 575 180 -1
+expect promptProgress 0.0484 0.002
+wheel 575 180 1
+expect promptProgress 0
+drag 798 180 798 610
+expect promptOverlayY 1
+shot 01-dragged
+drag 798 354 798 95
+expect promptOverlayY 0
+tap 滚动或暂停画面提词
+wait 500
+expect promptPlaying 1
+tap 滚动或暂停画面提词
+expect promptPlaying 0
+tap 回到开头
+expect promptProgress 0
+key P
+expect promptOverlayVisible 0
+tap 在录制预览上叠加文稿
+expect promptOverlayVisible 1
+key SPACE
+wait 700
+expect recording 1
+expect promptPlaying 1
+expect promptOverlayVisible 1
+shot 02-record
+key SPACE
+wait 500
+expect recording 0
+expect promptPlaying 0
+key shift+3
+expect mode 1
+expect promptOverlay 1
+expect promptOverlayVisible 0
+shot 03-timeline
+key shift+2
+expect mode 0
+expect promptOverlayVisible 1
+tap 直接输入或粘贴文稿
+expect draft 1
+expect promptOverlayVisible 0
+key P
+expect promptOverlay 1
+key ESC
+expect draft 0
+expect promptOverlayVisible 1
+tap 在单独的窗口里显示提词器
+wait 400
+expect promptOverlayVisible 1
+tap 滚动或暂停画面提词
+wait 600
+expect promptPlaying 1
+popout-shot 04-popout
+tap 在单独的窗口里显示提词器
+tap 滚动或暂停画面提词
+expect promptPlaying 0
+key shift+4
+expect promptOverlayVisible 1
+shot 05-prompt-page
+size 1280 720
+key shift+2
+expect promptOverlayVisible 1
+shot 06-compact
+tap 直接输入或粘贴文稿
+key ctrl+A
+key BACK
+key ESC
+expect paragraphs 0
+expect promptOverlay 1
+expect promptOverlayVisible 0
+tap 直接输入或粘贴文稿
+ime 一句话。
+key ESC
+expect paragraphs 1
+expect promptOverlayVisible 1
+shot 07-single-line
+key P
+expect promptOverlay 0
+expect promptOverlayVisible 0
+quit

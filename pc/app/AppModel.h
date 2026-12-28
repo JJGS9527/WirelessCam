@@ -72,14 +72,21 @@ struct FileItem {
 
 struct PromptState {
   std::vector<std::wstring> paragraphs;
+  std::wstring originalText;
+  std::vector<std::vector<uint8_t>> wordInteriors;
+  unsigned revision = 0;
   float fontSize = 21;
-  float progress = 0;  // 0..1 of the scrollable range
+  double progress = 0;  // shared position in the text, independent of wrapping
   bool playing = false;
   float speed = 0.45f;  // slider position 0..1
   bool autoStart = true;
+  bool overlay = false;
+  float overlayY = 0;  // fraction of the free vertical travel inside the live monitor
+  bool overlayVisible = false;  // only the visible overlay advances the clock when mirrored
   bool poppedOut = false;
   bool editing = false;
   double lastTick = 0;
+  void toggleScroll();
   float charsPerSecond() const;  // reading speed for the slider position
   std::wstring speedText() const;
   std::wstring joined() const;
@@ -276,6 +283,10 @@ class Model {
   double recordSeconds() const;
 
   PromptState prompt;
+  bool showPromptOverlay() const {
+    return prompt.overlay && previewMode == 0 && !offline && cameraReady() && settings.mode == "video" &&
+           !prompt.editing && !prompt.paragraphs.empty();
+  }
   std::vector<FileItem> files;
   std::vector<std::wstring> mediaPaths;  // explicit project imports, independent of timeline cuts
   int selectedFile = 0;

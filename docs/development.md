@@ -111,7 +111,7 @@ python tools\check-panel.py --exe pc\build\Release\WirelessCam.exe
 .\tools\package.ps1 -Configuration Release -PcOnly -Installer
 ```
 
-`Release` 静态链接 MSVC 运行时。`package.ps1` 根据 `Cargo.lock` 生成依赖许可清单，解压 ZIP 后验证工作区和取景功能，再将同一组文件编译为当前用户安装程序。已准备 `cargo vendor --locked --versioned-dirs` 的目录时，可用 `-RustVendor` 传入，省去重复下载。若依赖放在仓库外的自定义目录，请在编译前将 `WCAM_RUST_VENDOR` 环境变量设为该目录的绝对路径，避免诊断信息带上本地路径。使用 `-InnoCompiler` 可指定 `ISCC.exe` 的路径。输出位于 `publish`，不包含私人数据或签名证书。发行前检查安装、卸载和数据保留情况。构建过程不会对 Windows 程序做 Authenticode 签名。
+`Release` 静态链接 MSVC 运行时。`package.ps1` 根据 `Cargo.lock` 生成依赖许可清单，解压 ZIP 后验证工作区、预览提词和取景功能，再将同一组文件编译为当前用户安装程序。已准备 `cargo vendor --locked --versioned-dirs` 的目录时，可用 `-RustVendor` 传入，省去重复下载。若依赖放在仓库外的自定义目录，请在编译前将 `WCAM_RUST_VENDOR` 环境变量设为该目录的绝对路径，避免诊断信息带上本地路径。使用 `-InnoCompiler` 可指定 `ISCC.exe` 的路径。输出位于 `publish`，不包含私人数据或签名证书。发行前检查安装、卸载和数据保留情况。构建过程不会对 Windows 程序做 Authenticode 签名。
 
 在独立目录验证安装时，可给安装程序传入 `/LOCALONLY=1` 和 `/DIR="新的测试目录"`。此模式不注册系统卸载项，也不创建开始菜单或桌面快捷方式。验证后可从测试目录运行 `unins000.exe`，检查自建文件是否保留。正常安装不需要这些参数。
 

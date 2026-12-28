@@ -1,6 +1,6 @@
 # 手机与电脑之间的通信协议（v0.2）
 
-下文的相机取值、时钟名称和录制模式以 Android 实现为例。iOS 沿用相同的控制帧和文件协议，平台差异见文末“iPhone 0.2.6 与 Windows 0.6.4”。
+下文的相机取值、时钟名称和录制模式以 Android 实现为例。iOS 沿用相同的控制帧和文件协议，平台差异见文末“iPhone 0.2.6 与 Windows 0.6.5”。
 
 手机端 App 在 Wi-Fi 上开三个端口：
 
@@ -241,10 +241,12 @@ MP4 里视频和音频的时间 0 都对应手机 MONOTONIC 时刻 `t0MonoNs`。
 电脑往各活动接口的 IPv4 定向广播地址、已配对的地址和 `255.255.255.255:47803` 发一个 UDP 包，内容以 `WCAM_DISCOVER` 开头。手机回复：
 
 ```json
-{"service": "wirelesscam", "name": "OXF-AN00", "controlPort": 47801, "httpPort": 47802, "version": "0.2.0"}
+{"service": "wirelesscam", "name": "Example phone", "pairingHint": "012345abcdef", "controlPort": 47801, "httpPort": 47802, "version": "0.2.7"}
 ```
 
-如果广播被路由器或电脑的防火墙拦住，可以手动输入手机屏幕上显示的地址。
+Windows 同时通过 Bonjour 查询服务。Android 0.2.7 使用实例名 `WirelessCam-<pairingHint>`，手机获得新地址时会重新注册服务。电脑收到匹配的 PTR 和 SRV 记录后，向响应源单播 `WCAM_DISCOVER` 确认设备，兼容旧版使用机型的服务名。服务名本身不用于登录。
+
+已配对设备按安装标识及机型匹配，地址变更后，连接成功才更新本地记录。点“重找”时会等待指定手机上线。没有安装标识的旧版仍按原地址匹配。如果网络同时限制广播和组播，可手动输入手机屏幕上的地址。
 
 ### 视频美颜与预览时序
 
@@ -255,7 +257,7 @@ MP4 里视频和音频的时间 0 都对应手机 MONOTONIC 时刻 `t0MonoNs`。
 H.264 投屏最多约 30 帧/秒，时间戳来自传感器。手机预览发送队列达到 6 帧或 256 KiB 后会丢弃依赖旧参考帧的积压画面，从关键帧恢复。MP4 文件和控制消息独立于此队列。
 
 
-## iPhone 0.2.6 与 Windows 0.6.4
+## iPhone 0.2.6 与 Windows 0.6.5
 
 iOS 工程位于 [ios/](../ios/README.md)。以下为代码实现及联调约定。Windows 的本机回环测试使用 Swift 通信核心和实际 Rust 客户端，尚未在 iPhone 上验证相机、无线网和硬件编解码。
 

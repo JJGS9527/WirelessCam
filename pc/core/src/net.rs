@@ -171,18 +171,30 @@ pub fn discover(extra: &[String], wait: Duration) -> io::Result<Vec<Found>> {
         // Unreachable networks fail here; the others still get the packet.
         let _ = sock.send_to(b"WCAM_DISCOVER", SocketAddr::new(*t, DISCOVERY_PORT));
     }
-    // iOS advertises by Bonjour. UDP broadcast is still used for Android,
-    // and unicast discovery works for previously paired devices.
+    // Android and iOS both advertise via Bonjour. When broadcast is filtered or a DHCP
+    // address changed, confirm Android installations by unicast to the responder itself.
     let request_id = sock.local_addr()?.port();
     bonjour::ask(&sock, request_id, &interfaces);
     let mut found: Vec<Found> = Vec::new();
+    let mut probed = Vec::new();
     let end = Instant::now() + wait;
     let mut buf = [0u8; 8192];
     while Instant::now() < end {
         match sock.recv_from(&mut buf) {
             Ok((n, from)) => {
                 let reply = match from.ip() {
-                    IpAddr::V4(ip) if from.port() == bonjour::PORT => bonjour::reply(&buf[..n], ip, request_id),
+                    IpAddr::V4(ip) if from.port() == bonjour::PORT => match bonjour::reply(&buf[..n], ip, request_id) {
+                        Some(bonjour::Reply::IPhone(phone)) => Some(phone),
+                        Some(bonjour::Reply::AndroidProbe) => {
+                            // Never treat the service label as a paired peer or a destination.
+                            if probed.len() < 32 && !probed.contains(&ip) && !found.iter().any(|f| f.ip == ip.to_string()) {
+                                probed.push(ip);
+                                let _ = sock.send_to(b"WCAM_DISCOVER", (ip, DISCOVERY_PORT));
+                            }
+                            None
+                        }
+                        None => None,
+                    },
                     _ => parse_reply(&buf[..n], from.ip()),
                 };
                 if let Some(f) = reply {

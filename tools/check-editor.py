@@ -617,23 +617,31 @@ def check_prompt(folder):
     ui(folder, 'draft', '''
 click 116 16
 expect layout 1111
+expect promptOverlay 0
+tap 在录制预览上叠加文稿
+expect promptOverlay 1
+expect promptOverlayVisible 0
 tap 字大一点
 expect fontSize 23
 tap 直接输入或粘贴文稿
 expect draft 1
 key ctrl+A
-ime 第一段
+ime 第一句。第二句？第三句！
 key ENTER
-ime 第二段
+key ENTER
+ime 第二段放大到1.25倍
 key ctrl+S
 ime ，未点完成
 ''', 'draft-state')
     path = folder / 'draft-state/prompt.json'
     draft = json.loads(path.read_text(encoding='utf8'))
     assert draft['editing'] and draft['fontSize'] == 23
-    assert draft['documents'][0].splitlines() == ['第一段', '第二段，未点完成'], draft
+    assert draft['overlay'] and draft['overlayY'] == 0
+    assert draft['documents'][0].splitlines() == ['第一句。第二句？第三句！', '', '第二段放大到1.25倍，未点完成'], draft
     ui(folder, 'restore-draft', '''
 expect draft 1
+expect promptOverlay 1
+expect promptOverlayVisible 0
 expect fontSize 23
 expect paragraphs 2
 key ESC
@@ -641,7 +649,9 @@ expect draft 0
 expect paragraphs 2
 key ctrl+S
 ''', 'draft-state')
-    assert not json.loads(path.read_text(encoding='utf8'))['editing']
+    saved = json.loads(path.read_text(encoding='utf8'))
+    assert not saved['editing']
+    assert saved['documents'] == draft['documents'], 'Reading layout must never rewrite the draft'
     assert not (folder / 'draft-state/jobs.json').exists()
     assert not (folder / 'draft-state/state.json').exists()
 

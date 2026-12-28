@@ -33,7 +33,7 @@ class Frames:
         self.shape = None
         self.seq = -1
 
-    def read(self):
+    def read(self, pixels=None):
         length = struct.unpack("<I", self.response.read(4))[0]
         assert 4 <= length <= 18*1024*1024
         data = self.response.read(length)
@@ -51,6 +51,12 @@ class Frames:
             offset += 8
             assert data[offset+3] == 255
             rects.append((x, y, w, h))
+            if pixels is not None:
+                assert len(pixels) == shape[0] * shape[1] * 4
+                for row in range(h):
+                    src = offset + row * w * 4
+                    dst = ((y + row) * shape[0] + x) * 4
+                    pixels[dst:dst + w * 4] = data[src:src + w * 4]
             offset += w*h*4
         assert offset == length
         if shape != self.shape and not meta["desktop"]:
@@ -200,6 +206,92 @@ def check_overlap(view):
             else:
                 raise AssertionError(("Resize missing on overlapping clients", size, frames.shape, second.shape))
     print("PASS  full images on resize for two overlapping clients", flush=True)
+
+
+def check_prompt_motion(view, first_line_end):
+    # Read actual image deltas. A clock and progress bar can advance while the text stands still.
+    pixels = bytearray(view.w * view.h * 4)
+    samples = []
+    with Frames(view) as frames:
+        deadline = time.monotonic() + 8
+        while time.monotonic() < deadline:
+            state, _, _ = frames.read(pixels)
+            assert state["promptPlaying"] and state["promptOverlayVisible"]
+            fraction = state["promptProgress"] / first_line_end
+            if fraction >= .55:
+                break
+            if samples and fraction - samples[-1][0] < .08:
+                continue
+            # The second sentence may wrap at its comma. Sample its center, below line one.
+            ys = []
+            for y in range(127, 149):
+                start = (y * view.w + 330) * 4
+                ys.extend(y for i in range(start, start + 180 * 4, 4) if min(pixels[i:i+3]) > 125)
+            assert ys, "No text found in the preview"
+            samples.append((fraction, sum(ys) / len(ys)))
+            if fraction >= .32:
+                break
+    assert len(samples) >= 3 and samples[0][1] - samples[-1][1] > 3, samples
+    assert all(a[1] > b[1] for a, b in zip(samples, samples[1:])), samples
+
+
+def check_prompt_overlay(view):
+    # Use the actual hit targets at the smallest supported sidebar size.
+    assert (view.w, view.h) == (612, 860)
+    assert not view.frame()["promptOverlay"]
+    assert view.click(575, 48)["promptOverlayVisible"]
+    line = view.point("wheel", 420, 130)
+    first_line_end = view.frame(events=[line + [-1]])["promptProgress"]
+    assert first_line_end > 0
+    assert view.frame(events=[line + [1]])["promptProgress"] == 0
+    drag = [view.point("down", 573, 132), view.point("move", 573, 275), view.point("up", 573, 275)]
+    assert view.frame(events=drag)["promptOverlayY"] == 1
+    view.frame("01-prompt-drag", force=True)
+    reset = [view.point(k, 573, 180) for k in ("down", "up", "down", "up")]
+    assert view.frame(events=reset)["promptOverlayY"] == 0
+    assert view.click(274, 130)["promptPlaying"]
+    check_prompt_motion(view, first_line_end)
+    paused = view.click(274, 130)
+    assert not paused["promptPlaying"] and paused["promptProgress"] > 0
+    assert view.frame("01-prompt-paused", force=True)["promptProgress"] == paused["promptProgress"]
+    assert not view.click(582, 451)["promptOverlayVisible"]  # photo
+    assert view.click(536, 451)["promptOverlayVisible"]      # video
+    assert not view.keypress(ord("3"), shift=True)["promptOverlayVisible"]
+    assert view.keypress(ord("2"), shift=True)["promptOverlayVisible"]
+    assert view.click(40, 14)["promptOverlayVisible"]  # hide the dock
+    assert not view.keypress(ord("P"))["promptOverlay"]
+    assert not view.click(40, 14)["promptOverlayVisible"]
+    print("PASS  live prompter overlay, wheel, drag, camera modes and hidden dock", flush=True)
+
+
+def check_prompt_sentences(view):
+    # One unbroken paragraph. Stepping one line must land at each original UTF-16 offset,
+    # even after DirectWrite relayout at a different width. Only the last line means 100%.
+    assert (view.w, view.h) == (612, 860)
+    assert view.click(151, 47)["text"]
+    view.keypress(ord("A"), ctrl=True)
+    sentences = ["你好。", "开拍吗？", "他说：“开始吧！”", "放大1.25倍。", "比例16:9。", "好！"]
+    text = "".join(sentences)
+    view.frame(events=[["text", text]])
+    assert not view.keypress(27)["text"]
+    assert view.keypress(ord("P"))["promptOverlayVisible"]
+    view.frame("01-prompt-sentences", force=True)
+    for i, (w, h, x, y) in enumerate([(612, 860, 420, 130), (920, 980, 540, 148)]):
+        view.w, view.h = w, h
+        assert view.frame(force=True)["promptOverlayVisible"]
+        step = view.point("wheel", x, y)
+        positions = [len("".join(sentences[:n])) / (len(text) + 1) for n in range(len(sentences) - 1)]
+        positions.append(1)
+        if i:
+            positions.reverse()
+        assert abs(view.frame()["promptProgress"] - positions[0]) < .00001
+        for expected in positions[1:]:
+            position = view.frame(events=[step + [1 if i else -1]])["promptProgress"]
+            assert abs(position - expected) < .00001, (w, expected, position)
+    assert not view.keypress(ord("P"))["promptOverlay"]
+    view.w, view.h = 612, 860
+    view.frame(force=True)
+    print("PASS  sentence layout, quotation marks, decimals, ratio and shared reading position", flush=True)
 
 
 def check_framing(view):
@@ -365,6 +457,8 @@ def check(exe, work, media=None):
         assert view.frame("01-compact-help", force=True)["modal"]
         assert not view.keypress(27)["modal"]
         assert view.click(225, 836)["page"] == 2
+        check_prompt_overlay(view)
+        check_prompt_sentences(view)
         check_framing(view)
         check_iphone(view)
         view.w, view.h = 686, 1130

@@ -97,11 +97,23 @@ fn instance<'a>(parts: &[&'a [u8]]) -> Option<&'a str> {
         return None;
     }
     let name = std::str::from_utf8(parts[0]).ok()?;
+    // Android registers this service on the WLAN. Its label is a discovery hint only.
+    if let Some(suffix) = name.strip_prefix("WirelessCam-") {
+        return (suffix.len() == 12 && suffix.bytes().all(|c| c.is_ascii_hexdigit())).then_some(name);
+    }
+    if name.strip_prefix("WirelessCam ").is_some_and(|model| !model.trim().is_empty()) {
+        return Some(name); // earlier Android builds used the model as the instance label
+    }
     let suffix = name.strip_prefix("iPhone-")?;
     (suffix.len() == 6 && suffix.bytes().all(|c| c.is_ascii_hexdigit())).then_some(name)
 }
 
-pub(super) fn reply(b: &[u8], from: Ipv4Addr, id: u16) -> Option<Found> {
+pub(super) enum Reply {
+    IPhone(Found),
+    AndroidProbe,
+}
+
+pub(super) fn reply(b: &[u8], from: Ipv4Addr, id: u16) -> Option<Reply> {
     if from.is_unspecified()
         || from.is_multicast()
         || from.is_broadcast()
@@ -161,13 +173,16 @@ pub(super) fn reply(b: &[u8], from: Ipv4Addr, id: u16) -> Option<Found> {
         pos = end;
     }
     let name = names.into_iter().find(|x| servers.contains(x))?;
-    Some(Found {
+    if name.starts_with("WirelessCam") {
+        return Some(Reply::AndroidProbe);
+    }
+    Some(Reply::IPhone(Found {
         ip: from.to_string(),
         name: name.to_owned(),
         hint: super::pairing_hint(name, &serde_json::Value::Null),
         control_port: CONTROL_PORT,
         version: String::new(),
-    })
+    }))
 }
 
 #[cfg(test)]
@@ -176,13 +191,19 @@ mod tests {
     const PHONE: Ipv4Addr = Ipv4Addr::new(192, 0, 2, 8);
 
     fn announcement(port: u16) -> Vec<u8> {
+        named_announcement(port, b"iPhone-A0B3C5")
+    }
+
+    fn named_announcement(port: u16, label: &[u8]) -> Vec<u8> {
         let mut b = query(39106);
         b[2] = 0x84;
         b[7] = 1;
         b[11] = 1;
-        b.extend_from_slice(&[0xc0, 12, 0, 12, 0, 1, 0, 0, 0, 10, 0, 16]);
+        b.extend_from_slice(&[0xc0, 12, 0, 12, 0, 1, 0, 0, 0, 10, 0, label.len() as u8 + 3]);
         let ptr = b.len() as u8;
-        b.extend_from_slice(b"\x0diPhone-A0B3C5\xc0\x0c");
+        b.push(label.len() as u8);
+        b.extend_from_slice(label);
+        b.extend_from_slice(b"\xc0\x0c");
         b.extend_from_slice(&[0xc0, ptr, 0, 33, 0, 1, 0, 0, 0, 10, 0, 17, 0, 0, 0, 0]);
         b.extend_from_slice(&port.to_be_bytes());
         b.extend_from_slice(b"\x03cam\x05local\0");
@@ -190,9 +211,22 @@ mod tests {
     }
 
     #[test]
+    fn android_dns_sd_only_triggers_direct_discovery() {
+        for label in [b"WirelessCam-1203456789ab".as_slice(), b"WirelessCam OXF-AN00"] {
+            let a = named_announcement(CONTROL_PORT, label);
+            assert!(matches!(reply(&a, PHONE, 39106), Some(Reply::AndroidProbe)));
+            assert!(reply(&a, PHONE, 11).is_none());
+            assert!(reply(&named_announcement(80, label), PHONE, 39106).is_none());
+        }
+        for invalid in [b"WirelessCam-xyz".as_slice(), b"WirelessCam ", b"Other Service"] {
+            assert!(reply(&named_announcement(CONTROL_PORT, invalid), PHONE, 39106).is_none());
+        }
+    }
+
+    #[test]
     fn compressed_ios_service_is_local_and_on_the_expected_port() {
         let b = announcement(CONTROL_PORT);
-        let result = reply(&b, PHONE, 39106).unwrap();
+        let Some(Reply::IPhone(result)) = reply(&b, PHONE, 39106) else { panic!("missing iPhone") };
         assert_eq!(result.name, "iPhone-A0B3C5");
         assert_eq!(result.ip, PHONE.to_string());
         assert!(reply(&b, PHONE, 13).is_none());
