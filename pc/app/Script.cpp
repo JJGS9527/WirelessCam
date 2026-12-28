@@ -131,6 +131,10 @@ bool ScriptRunner::run(const std::wstring& line, double* waitSeconds) {
   std::wstring cmd;
   in >> cmd;
   Window& w = main_.window();
+  // An occluded test window can go several commands without a DXGI frame.
+  // Layout and the video overlay's visibility are resolved while painting.
+  // Sample the current UI before assertions and tooltip-based hit testing.
+  if (cmd == L"expect" || cmd == L"tap") w.renderFrame();
   auto rest = [&] {
     std::wstring r;
     std::getline(in, r);
