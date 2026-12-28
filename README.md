@@ -5,13 +5,13 @@
 <h3 align="center">把手机架好，在 Windows 上拍完、剪完一条视频。</h3>
 
 <p align="center">
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="下载 Windows x64 安装包 · EXE 0.6.5"></picture></a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@879923a6810430dacf974d189f019c58dc3fdc64/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="下载 Windows x64 安装包 · EXE 0.6.6"></picture></a>
   &nbsp;
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.2.7-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="下载 Android 10+ 安装包 · APK 0.2.7"></picture></a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.2.7-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="下载 Android 10+ 安装包 · APK 0.2.7"></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64.zip">Windows 免安装版 ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.5">发行说明</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/SHA256SUMS.txt">SHA-256 校验</a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64.zip">Windows 免安装版 ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.6">发行说明</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/SHA256SUMS.txt">SHA-256 校验</a>
 </p>
 
 <p align="center">
@@ -24,15 +24,21 @@
 
 | 平台 | 当前版本 | 可用范围 |
 | :--- | :--- | :--- |
-| [Windows x64](pc/) | `0.6.5` | 联机拍摄、离线剪辑、演示模式、Codex 右侧面板 |
+| [Windows x64](pc/) | `0.6.6` | 联机拍摄、离线剪辑、演示模式、Codex 右侧面板 |
 | [Android 10+](android/) | `0.2.7` | Camera2 原生端，已在荣耀 V30 上实录。可用镜头、帧率与编码规格取决于设备 |
 | [iOS 16+](ios/README.md) | `0.2.6` | iPhone 源码版需 Mac 和 Xcode 构建签名。已验证 Swift 核心及 Windows 通信，尚未完成 Apple SDK 构建和真机测试 |
 
-## 这次更新
+## Windows 0.6.6 · 拖着播放头找准一帧
+
+拖动红色五边形或竖线，预览会跟着播放头更新。时间线缩得很小时，按住 **Ctrl** 再拖动，每移动 3 个界面像素就前进或后退一帧。跨过剪辑点时，帧号会跟着切换到下一段素材。也可以按 **← / →** 微调一帧。
+
+刚打开工程时，快速扫过整条时间线可能会跳过一些中间画面。停稳或松手后，预览会从原片读取当前帧。预览缓存不影响导出画质。[逐帧预览说明](docs/quick-start.md#拖动播放头逐帧预览)
+
+## 拍摄时的两个实用功能
 
 **看着镜头读稿。** 在录像预览中按 **P** 显示提词条，拖动右侧六个点就能调整位置。短句各占一行，长句优先在停顿处换行。文稿连续上滚，暂停后从原处继续。提词只显示在电脑预览里，不写入录像或导出文件。[查看提词效果](docs/preview-prompter.jpg) · [操作说明](docs/quick-start.md#在录像预览上看提词)
 
-**手机换了 IP 也能找回。** Windows 0.6.5 和 Android 0.2.7 会在同一局域网内重新查找已配对的设备。打开手机端，保持相机服务运行，需要时点电脑上的「重找」。
+**手机换了 IP 也能找回。** Windows 0.6.6 和 Android 0.2.7 会在同一局域网内重新查找已配对的设备。打开手机端，保持相机服务运行，需要时点电脑上的「重找」。
 
 ## 从第一句到成片
 
@@ -59,9 +65,9 @@
 
 ### 1　安装 Windows 桌面端
 
-在 Windows 10 22H2 或 Windows 11（x64）上运行 [安装程序](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64-setup.exe)。装好后从开始菜单选择「无线相机 · 演示模式」即可试用，无需手机。也可以将 [免安装版](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64.zip) 完整解压，双击 `演示模式.cmd`。
+在 Windows 10 22H2 或 Windows 11（x64）上运行 [安装程序](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64-setup.exe)。装好后从开始菜单选择「无线相机 · 演示模式」即可试用，无需手机。也可以将 [免安装版](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64.zip) 完整解压，双击 `演示模式.cmd`。
 
-本版 Windows 文件未做代码签名，系统可能显示「未知发布者」。请从本仓库下载，并用 `Get-FileHash` 对照 [SHA-256 校验表](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/SHA256SUMS.txt)。
+本版 Windows 文件未做代码签名，系统可能显示「未知发布者」。请从本仓库下载，并用 `Get-FileHash` 对照 [SHA-256 校验表](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/SHA256SUMS.txt)。
 
 <details>
 <summary>开发者选项 · 从源码构建 Windows 端</summary>
@@ -87,7 +93,7 @@ cd WirelessCam
 
 ### 2　连接 Android 手机
 
-在 Android 10 或更高版本的手机上下载并安装 [已签名的 APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.2.7-android.apk)。直接安装无需连接 USB，也无需开启调试。
+在 Android 10 或更高版本的手机上下载并安装 [已签名的 APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.2.7-android.apk)。直接安装无需连接 USB，也无需开启调试。
 
 从 GitHub 下载的正式版 0.2.6 可以直接覆盖升级到 0.2.7。首次升级后如提示配对，请输入手机上显示的六位配对码。
 
@@ -155,6 +161,6 @@ cd WirelessCam
 | [预览性能与美颜](docs/preview-beauty.md) | [换机检查与数据迁移](docs/portability.md) |
 | [断线恢复和传输验证](docs/step6-workflow.md) | [贡献指南](CONTRIBUTING.md) · [报告问题](https://github.com/JJGS9527/WirelessCam/issues) |
 
-界面截图来自软件自带的演示工程。桌面端采用 C++、Win32、Direct3D 11 和 Rust，视频处理动态链接 [FFmpeg](https://ffmpeg.org/) 共享库（LGPLv3，[对应源码与构建配置](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/FFmpeg-9.1-97bfcd7fe3-source.zip)）。Android 端使用 Kotlin 与 Camera2，iPhone 工程使用 SwiftUI、AVFoundation 和 Metal。
+界面截图来自软件自带的演示工程。桌面端采用 C++、Win32、Direct3D 11 和 Rust，视频处理动态链接 [FFmpeg](https://ffmpeg.org/) 共享库（LGPLv3，[对应源码与构建配置](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/FFmpeg-9.1-97bfcd7fe3-source.zip)）。Android 端使用 Kotlin 与 Camera2，iPhone 工程使用 SwiftUI、AVFoundation 和 Metal。
 
 本项目原创代码使用 [GNU GPL 第 3 版（GPL-3.0-only）](LICENSE)。第三方组件、模型和测试图片保留各自许可，详见[第三方说明](THIRD_PARTY_NOTICES.md)。

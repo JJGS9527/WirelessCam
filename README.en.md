@@ -5,13 +5,13 @@
 <h3 align="center">Frame a shot on your phone. Record, read your script and edit on Windows.</h3>
 
 <p align="center">
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="Download Windows x64 installer · EXE 0.6.5"></picture></a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64-setup.exe"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@879923a6810430dacf974d189f019c58dc3fdc64/docs/download-windows.svg"><img src="docs/download-windows.svg" width="250" alt="Download Windows x64 installer · EXE 0.6.6"></picture></a>
   &nbsp;
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.2.7-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="Download for Android 10+ · APK 0.2.7"></picture></a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.2.7-android.apk"><picture><source media="screen" srcset="https://cdn.jsdelivr.net/gh/JJGS9527/WirelessCam@925d59f63580c7886c2602c7884a4df3402fab62/docs/download-android.svg"><img src="docs/download-android.svg" width="250" alt="Download for Android 10+ · APK 0.2.7"></picture></a>
 </p>
 
 <p align="center">
-  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64.zip">Portable Windows ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.5">Release notes</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/SHA256SUMS.txt">SHA-256 checksums</a>
+  <a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64.zip">Portable Windows ZIP</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/tag/v0.6.6">Release notes</a>　·　<a href="https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/SHA256SUMS.txt">SHA-256 checksums</a>
 </p>
 
 <p align="center">
@@ -24,15 +24,21 @@
 
 | Platform | Version | Status |
 | :--- | :--- | :--- |
-| [Windows x64](pc/) | `0.6.5` | Capture, offline editor, demo and optional Codex side panel |
+| [Windows x64](pc/) | `0.6.6` | Capture, offline editor, demo and optional Codex side panel |
 | [Android 10+](android/) | `0.2.7` | Camera2 app. Physical recording tests on an Honor V30. Available lenses, frame rates and codecs vary by device |
 | [iPhone · iOS 16+](ios/README.md) | `0.2.6` | Source project. Swift core and Windows interoperability tested. Apple SDK build and device validation pending |
 
-## New in this release
+## Windows 0.6.6 · Find the frame you want
+
+Drag the red playhead or its vertical line to preview a cut. On a zoomed-out timeline, hold **Ctrl** and drag left or right. Every three pixels move the playhead by one frame. The source frame number updates as you cross cuts. Use **← / →** to step one frame at a time.
+
+Fast sweeps can skip intermediate frames while the cache fills. Hold still or release the mouse to see the selected frame decoded from the original video. The preview cache has no effect on export quality.
+
+## Two tips for recording
 
 **Read directly over the preview.** Press **P** to show the teleprompter and drag the six dots to move it. Short sentences get their own line. Longer ones wrap at natural pauses where possible. Pause and resume smooth scrolling without changing the original script. The overlay stays out of recordings and exports. [See the preview](docs/preview-prompter.jpg)
 
-**Reconnect after an IP change.** Windows 0.6.5 can find a paired Android 0.2.7 phone at its new address on the same LAN. Open the phone app and keep the camera service running. Select **重找** on the desktop to look for a specific phone.
+**Reconnect after an IP change.** Windows 0.6.6 can find a paired Android 0.2.7 phone at its new address on the same LAN. Open the phone app and keep the camera service running. Select **重找** on the desktop to look for a specific phone.
 
 ## What you can do
 
@@ -54,9 +60,9 @@
 
 ### Install on Windows
 
-On Windows 10 22H2 or Windows 11 (x64), run the [installer](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64-setup.exe) and open **WirelessCam Demo** from the Start menu to try the app without a phone. For the [portable ZIP](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.6.5-win-x64.zip), extract the entire folder before launching `WirelessCam.exe`.
+On Windows 10 22H2 or Windows 11 (x64), run the [installer](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64-setup.exe) and open **WirelessCam Demo** from the Start menu to try the app without a phone. For the [portable ZIP](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.6.6-win-x64.zip), extract the entire folder before launching `WirelessCam.exe`.
 
-The Windows binaries are unsigned. Windows may show an unknown publisher. Download from this repository and compare `Get-FileHash` with the [SHA-256 list](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/SHA256SUMS.txt).
+The Windows binaries are unsigned. Windows may show an unknown publisher. Download from this repository and compare `Get-FileHash` with the [SHA-256 list](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/SHA256SUMS.txt).
 
 <details>
 <summary>Developers · Build the Windows client from source</summary>
@@ -82,7 +88,7 @@ The first build fetches a shared FFmpeg SDK and verifies its SHA-256. Set `FFMPE
 
 ### Pair a phone
 
-Install the [signed APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/WirelessCam-0.2.7-android.apk) on Android 10 or later. No USB connection or debugging tools are needed.
+Install the [signed APK](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/WirelessCam-0.2.7-android.apk) on Android 10 or later. No USB connection or debugging tools are needed.
 
 The signed GitHub APK updates the official 0.2.6 release in place. If prompted, enter the six-digit code displayed on your phone.
 
@@ -117,7 +123,7 @@ In the Windows Start menu, select the WirelessCam shortcut for copying the Codex
 
 ## Development
 
-The Windows client uses C++, Win32, Direct3D 11, Rust and dynamically linked [FFmpeg](https://ffmpeg.org/) libraries (LGPLv3, [matching source and configuration](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.5/FFmpeg-9.1-97bfcd7fe3-source.zip)). The Android app uses Kotlin and Camera2. The iOS project uses SwiftUI, AVFoundation and Metal.
+The Windows client uses C++, Win32, Direct3D 11, Rust and dynamically linked [FFmpeg](https://ffmpeg.org/) libraries (LGPLv3, [matching source and configuration](https://github.com/JJGS9527/WirelessCam/releases/download/v0.6.6/FFmpeg-9.1-97bfcd7fe3-source.zip)). The Android app uses Kotlin and Camera2. The iOS project uses SwiftUI, AVFoundation and Metal.
 
 See the [build and test guide](docs/development.md), [portability notes](docs/portability.md), [contribution guide](CONTRIBUTING.md) and [issue tracker](https://github.com/JJGS9527/WirelessCam/issues).
 
