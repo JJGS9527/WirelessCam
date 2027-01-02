@@ -4,6 +4,7 @@
 #include "app/FilesPanel.h"
 #include "app/MeterPanel.h"
 #include "app/PromptPanel.h"
+#include "app/ScreenPanel.h"
 #include "app/PreviewPanel.h"
 #include "app/TimelinePanel.h"
 #include "app/Workspace.h"
@@ -189,12 +190,15 @@ bool ScriptRunner::run(const std::wstring& line, double* waitSeconds) {
   if (cmd == L"drag") {
     float x1, y1, x2, y2;
     in >> x1 >> y1 >> x2 >> y2;
-    w.injectMouse(WM_LBUTTONDOWN, {x1, y1});
+    std::wstring mod;
+    in >> mod;
+    auto drag=[&](UINT msg,Point p) { w.injectMouse(msg,p,0,mod==L"ctrl",mod==L"shift"); };
+    drag(WM_LBUTTONDOWN, {x1, y1});
     for (int i = 1; i <= 10; ++i) {
       float t = i / 10.f;
-      w.injectMouse(WM_MOUSEMOVE, {x1 + (x2 - x1) * t, y1 + (y2 - y1) * t});
+      drag(WM_MOUSEMOVE, {x1 + (x2 - x1) * t, y1 + (y2 - y1) * t});
     }
-    w.injectMouse(WM_LBUTTONUP, {x2, y2});
+    drag(WM_LBUTTONUP, {x2, y2});
     return true;
   }
   if (cmd == L"wheel" || cmd == L"hwheel") {
@@ -318,6 +322,12 @@ bool ScriptRunner::run(const std::wstring& line, double* waitSeconds) {
     } else if (key == L"page") {
       auto* ws = visibleControl<Workspace>(w.root());
       got = ws ? static_cast<int>(ws->page()) + 1 : 0;
+    } else if (key == L"screenWidth" || key == L"screenHeight" || key == L"screenEdit" || key == L"screenRecording") {
+      auto* screen=visibleControl<ScreenPanel>(w.root());
+      if (!screen) return false;
+      auto size=screen->sourceSize();
+      got=key==L"screenWidth" ? size.w : key==L"screenHeight" ? size.h :
+          key==L"screenEdit" ? int(screen->editing()) : int(screen->recording());
     } else if (key == L"layout") {
       // Media, prompter, inspector, meters, from left to right in the toolbar.
       got = (visibleControl<FilesPanel>(w.root()) ? 1000 : 0)

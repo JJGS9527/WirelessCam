@@ -1,0 +1,17 @@
+# Launch the offline screen recorder without selecting a window or a monitor.
+size 1280 720
+wait 400
+expect page 6
+expect takes 0
+expect screenRecording 0
+expect screenEdit 0
+expect screenWidth 0
+expect screenHeight 0
+expect connected 0
+key shift+3
+expect page 3
+expect takes 0
+key shift+6
+expect page 6
+expect screenRecording 0
+quit

@@ -14,6 +14,7 @@
 #include "app/TimelinePanel.h"
 #include "app/Transfers.h"
 #include "app/Workspace.h"
+#include "app/ScreenPanel.h"
 #include "media/PreviewDecoder.h"
 #include "media/Player.h"
 
@@ -180,7 +181,14 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
   delivery_ = side->add<DeliveryPanel>(model_, *editor_);
   timeline_ = root->add<TimelinePanel>(model_, *editor_, *thumbs_);
   meters_ = root->add<MeterPanel>(model_);
-  workspace_->setPanels(files_, monitors, prompt_, side, timeline_, meters_);
+  screen_ = root->add<ScreenPanel>(model_, *editor_, *thumbs_, dataDir);
+  screen_->onOpen = [this] { chooseVideo(false); };
+  screen_->onAppend = [this](const std::wstring& path) {
+    workspace_->select(Workspace::Page::Edit);
+    if (workspace_->page() != Workspace::Page::Edit || !editor_->addFiles({path}))
+      window_->toast(L"成片已保存，未加入时间线。可从录屏目录的「成片」文件夹导入。");
+  };
+  workspace_->setPanels(files_, monitors, prompt_, side, timeline_, meters_, screen_);
   workspace_->changeMode = [this](int mode) { preview_->setMode(mode); };
   workspace_->save = [this] { saveNow(); };
   window_->setRoot(std::move(root));
@@ -215,6 +223,7 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
   if (!demo) {
     DragAcceptFiles(hwnd_, TRUE);
     window_->onDropFiles = [this](const std::vector<std::wstring>& paths) {
+      if (screen_->visible()) return screen_->drop(paths);
       if (paths.size() == 1) {
         auto dot = paths.front().find_last_of(L'.');
         auto ext = dot == std::wstring::npos ? L"" : paths.front().substr(dot);
@@ -318,6 +327,7 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
   preview_->onPromptChange = [this](bool persist) { prompt_->refresh(persist); };
   window_->onShortcut = [this](const KeyEvent& e) { return shortcut(e); };
   window_->onCloseRequest = [this] {
+    if (!screen_->closeRequest()) return false;
     if (!editor_->exporting()) return true;
     return MessageBoxW(hwnd_, L"导出还没有完成。要取消导出并退出吗？", L"无线相机",
                        MB_YESNO | MB_DEFBUTTON2 | MB_ICONQUESTION) == IDYES;
@@ -340,6 +350,7 @@ MainWindow::MainWindow(bool demo, const std::wstring& dataDir, bool offline, con
       else preview_->invalidate();
     } else if (msg == kThumbnailMessage) {
       thumbs_->receive();
+      if (screen_->visible()) screen_->invalidate();
       timeline_->invalidate();
       files_->invalidate();
     }
@@ -409,19 +420,23 @@ void MainWindow::panelLayout(bool value) {
   if (value && promptWindow_) popInPrompt();
 }
 
+void MainWindow::showScreen() { workspace_->select(Workspace::Page::Screen); }
+
 int MainWindow::currentPage() const { return static_cast<int>(workspace_->page()) + 1; }
 
 double MainWindow::displayedTime() const {
+  if (screen_->visible()) return screen_->displayedTime();
   return source_->active() && source_->ready() ? source_->displayedTime() : preview_->displayedTime();
 }
 
 bool MainWindow::displayedProxy() const {
+  if (screen_->visible()) return false;
   const auto* player = source_->active() ? source_->transport().player() : editor_->player();
   return player && (source_->active() || model_.previewMode == 1) && player->showingProxy();
 }
 
 bool MainWindow::allowPanelSwitch() const {
-  return !model_.recording() && startAsked_ < 0 && !(transfers_ && transfers_->busy()) &&
+  return !screen_->busy() && !model_.recording() && startAsked_ < 0 && !(transfers_ && transfers_->busy()) &&
          !editor_->dragging() && !editor_->scrubbing() && !source_->transport().scrubbing() &&
          !files_->dragging() && !exporting() && !importing();
 }
@@ -646,6 +661,7 @@ void MainWindow::saveNow() {
 bool MainWindow::flushProject() {
   if (model_.demo) return true;
   bool ok = editor_->saveNow();
+  if (!screen_->save()) ok = false;
   return prompt_->saveDraft(draftPath_, true) && ok;
 }
 
@@ -700,11 +716,12 @@ bool MainWindow::shortcut(const KeyEvent& e) {
   if (e.alt) return false;
   if (e.vk == VK_ESCAPE && (files_->cancelDrag() || timeline_->cancelDrag())) return true;
   if (editor_->dragging() || editor_->scrubbing() || source_->transport().scrubbing() || files_->dragging()) return true;
-  if (e.vk == VK_F1) return showShortcuts(*window_), true;
-  if (!e.ctrl && e.shift && e.vk >= '1' && e.vk <= '5') {
+  if (e.vk == VK_F1) return showShortcuts(*window_, screen_->visible()), true;
+  if (!e.ctrl && e.shift && e.vk >= '1' && e.vk <= '6') {
     if (!e.repeat) workspace_->select(static_cast<Workspace::Page>(e.vk - '1'));
     return true;
   }
+  if (screen_->visible()) return screen_->shortcut(e);
   if (source_->active() && !e.ctrl && e.vk == VK_DELETE) {
     if (!e.repeat) files_->onRemove();
     return true;
@@ -898,18 +915,20 @@ bool MainWindow::importMedia(const std::vector<std::wstring>& paths) {
 
 void MainWindow::chooseVideo(bool relink) {
   if (model_.demo) return window_->toast(L"请在正式模式中打开本地视频。");
-  if (!editor_->canEdit()) return;
+  const bool screen = !relink && screen_->visible();
+  if (screen ? screen_->busy() : !editor_->canEdit()) return;
   ComPtr<IFileOpenDialog> dialog;
   if (FAILED(CoCreateInstance(CLSID_FileOpenDialog, nullptr, CLSCTX_INPROC_SERVER, IID_PPV_ARGS(&dialog))))
     return window_->toast(L"无法打开文件选择窗口。");
-  const bool media = !relink && source_->active();
-  COMDLG_FILTERSPEC types[] = {{media ? L"视频和照片" : L"视频文件",
-                              media ? L"*.mp4;*.mov;*.m4v;*.jpg;*.jpeg;*.png" : L"*.mp4;*.mov;*.m4v"}};
+  const bool media = !relink && !screen && source_->active();
+  COMDLG_FILTERSPEC types[] = {{screen ? L"录屏原片" : media ? L"视频和照片" : L"视频文件",
+                              screen ? L"*.mp4" : media ? L"*.mp4;*.mov;*.m4v;*.jpg;*.jpeg;*.png" : L"*.mp4;*.mov;*.m4v"}};
   dialog->SetFileTypes(1, types);
   FILEOPENDIALOGOPTIONS options = 0;
   if (SUCCEEDED(dialog->GetOptions(&options)))
-    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | (relink ? 0 : FOS_ALLOWMULTISELECT));
-  dialog->SetTitle(relink ? L"重新关联原视频" : media ? L"导入媒体池" : L"打开视频并加入时间线");
+    dialog->SetOptions(options | FOS_FORCEFILESYSTEM | FOS_FILEMUSTEXIST | (relink || screen ? 0 : FOS_ALLOWMULTISELECT));
+  dialog->SetTitle(screen ? L"打开录屏原片，继续编辑运镜" : relink ? L"重新关联原视频" :
+                   media ? L"导入媒体池" : L"打开视频并加入时间线");
   if (FAILED(dialog->Show(hwnd_))) return;
   ComPtr<IShellItemArray> files;
   DWORD count = 0;
@@ -926,7 +945,8 @@ void MainWindow::chooseVideo(bool relink) {
     CoTaskMemFree(path);
   }
   if (paths.empty()) return window_->toast(L"请选择本地视频文件。");
-  if (relink) openVideo(paths.front(), true);
+  if (screen) screen_->drop(paths);
+  else if (relink) openVideo(paths.front(), true);
   else if (media) importMedia(paths);
   else editor_->addFiles(paths);
 }

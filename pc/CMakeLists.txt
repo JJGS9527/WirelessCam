@@ -1,7 +1,7 @@
 # Wireless camera PC app: self-built C++ UI (Win32 + Direct3D 11 + Direct2D + DirectWrite) and a
 # Rust core library. Build with tools\build-pc.cmd (Visual Studio C++ tools, CMake, Ninja, cargo).
 cmake_minimum_required(VERSION 3.28)
-project(WirelessCam VERSION 0.6.6 LANGUAGES CXX)
+project(WirelessCam VERSION 0.7.1 LANGUAGES CXX)
 
 if(NOT MSVC)
   message(FATAL_ERROR "Build with Visual Studio's C++ compiler (tools\\build-pc.cmd).")
@@ -14,6 +14,9 @@ set(CMAKE_CXX_STANDARD_REQUIRED ON)
 set(CORE_ENV)
 if(CMAKE_BUILD_TYPE STREQUAL "Release")
   set(CMAKE_MSVC_RUNTIME_LIBRARY "MultiThreaded")
+  # C++/WinRT stores __builtin_FILE() in HRESULT diagnostics. Keep absolute
+  # checkout paths out of distributed executables, across all WinRT callers.
+  add_compile_definitions(WINRT_NO_SOURCE_LOCATION)
   string(ASCII 31 FLAG_SEP)
   set(FLAGS "$ENV{CARGO_ENCODED_RUSTFLAGS}")
   if(FLAGS STREQUAL "" AND NOT "$ENV{RUSTFLAGS}" STREQUAL "")
@@ -124,6 +127,14 @@ add_custom_command(OUTPUT ${ICON_FILE}
 configure_file(app/WirelessCam.rc.in ${APP_RC} @ONLY)
 configure_file(app/app.manifest ${CMAKE_CURRENT_BINARY_DIR}/app.manifest @ONLY)
 set_source_files_properties(${APP_RC} PROPERTIES OBJECT_DEPENDS "${ICON_FILE}")
+add_library(wcam_screen STATIC
+  screen/Motion.h screen/Motion.cpp
+  screen/Sound.h screen/Sound.cpp
+  screen/Texture.h screen/Texture.cpp
+  screen/Video.h screen/Video.cpp
+  screen/Recorder.h screen/Recorder.cpp
+  screen/Render.cpp)
+target_link_libraries(wcam_screen PUBLIC wcam_ui ffmpeg windowsapp)
 add_executable(WirelessCam WIN32
   app/main.cpp
   app/CodexPanel.h app/CodexPanel.cpp
@@ -142,6 +153,8 @@ add_executable(WirelessCam WIN32
   app/TimelinePanel.h app/TimelinePanel.cpp
   app/ClipPanel.h app/ClipPanel.cpp
   app/Workspace.h app/Workspace.cpp
+  app/ScreenPanel.h app/ScreenPanel.cpp app/ScreenControls.cpp
+  app/ScreenSetup.cpp app/ScreenView.cpp app/ScreenEdit.cpp app/ScreenCurveView.cpp
   app/DemoScene.h app/DemoScene.cpp
   app/MeterPanel.h app/MeterPanel.cpp
   app/MainWindow.h app/MainWindow.cpp
@@ -158,7 +171,7 @@ add_executable(WirelessCam WIN32
   media/ScrubCache.h media/ScrubCache.cpp
   media/Player.h media/Player.cpp
   ${APP_RC} ${CMAKE_CURRENT_BINARY_DIR}/app.manifest)
-target_link_libraries(WirelessCam PRIVATE wcam_ui wcam_core ffmpeg bcrypt windowsapp)
+target_link_libraries(WirelessCam PRIVATE wcam_screen wcam_ui wcam_core ffmpeg bcrypt windowsapp)
 set_target_properties(WirelessCam PROPERTIES RUNTIME_OUTPUT_DIRECTORY ${CMAKE_BINARY_DIR})
 add_custom_command(TARGET WirelessCam POST_BUILD
   COMMAND ${CMAKE_COMMAND} -E copy_if_different ${FFMPEG_DLLS} $<TARGET_FILE_DIR:WirelessCam>
@@ -170,3 +183,8 @@ add_executable(WirelessCamChecks EXCLUDE_FROM_ALL
   media/Merger.cpp media/MediaInfo.cpp)
 target_link_libraries(WirelessCamChecks PRIVATE wcam_ui wcam_core ffmpeg windowsapp)
 add_dependencies(WirelessCamChecks WirelessCam)
+add_executable(WirelessCamScreenChecks EXCLUDE_FROM_ALL
+  tests/ScreenChecks.cpp app/Json.cpp app/DemoScene.cpp media/MediaInfo.cpp media/SoundReader.cpp)
+target_link_libraries(WirelessCamScreenChecks PRIVATE wcam_screen)
+add_dependencies(WirelessCamScreenChecks WirelessCam)
+add_dependencies(WirelessCamChecks WirelessCamScreenChecks)

@@ -1,4 +1,4 @@
-// The main window: five workspaces sharing the same editor and phone,
+// The main window: six workspaces sharing the same editor and phone,
 // connected to the phone through the Rust core (or to a pretend phone with --demo).
 #pragma once
 
@@ -27,6 +27,7 @@ class ControlPanel;
 class ClipPanel;
 class DeliveryPanel;
 class Workspace;
+class ScreenPanel;
 class TimelinePanel;
 class MeterPanel;
 
@@ -41,6 +42,8 @@ class MainWindow {
   void show();
   void panelLayout(bool value);
   int currentPage() const;
+  const ScreenPanel& screen() const { return *screen_; }
+  void showScreen();
   double displayedTime() const;
   bool displayedProxy() const;
   bool allowPanelSwitch() const;
@@ -101,6 +104,7 @@ class MainWindow {
 
   FilesPanel* files_ = nullptr;
   Workspace* workspace_ = nullptr;
+  ScreenPanel* screen_ = nullptr;
   DeliveryPanel* delivery_ = nullptr;
   PreviewPanel* preview_ = nullptr;
   SourceMonitor* source_ = nullptr;

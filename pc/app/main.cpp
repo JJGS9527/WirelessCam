@@ -3,6 +3,7 @@
 //   WirelessCam.exe --demo          a pretend phone, for trying the UI and for the UI tests
 //   WirelessCam.exe --demo-iphone   start directly on the simulated iPhone, without hardware
 //   WirelessCam.exe --offline       local editing only, no discovery, microphone or transfers
+//   WirelessCam.exe --screen        open screen recording, no capture until explicitly selected
 //   WirelessCam.exe --panel         Codex side panel, local editing until live mode is selected
 //   --media-dir dir                 folder of recordings to list in offline mode
 //   --script file --out dir         runs a UI test script (pc/tests); --size WxH sets the window
@@ -102,7 +103,7 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
   std::wstring script, outDir, dataDir, exportOut, mfCheckFile, mediaDir;
   std::vector<std::wstring> exportClips;
   float width = 0, height = 0;
-  bool demo = false, demoIPhone = false, offline = false, panel = false;
+  bool demo = false, demoIPhone = false, offline = false, panel = false, screen = false;
   int argc = 0;
   LPWSTR* argv = CommandLineToArgvW(GetCommandLineW(), &argc);
   for (int i = 1; i < argc; ++i) {
@@ -116,6 +117,9 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
     } else if (a == L"--demo" || a == L"--demo-iphone") {
       demo = true;
       demoIPhone = a == L"--demo-iphone";
+    } else if (a == L"--screen") {
+      screen = true;
+      offline = true;
     } else if (a == L"--panel") {
       panel = true;
     } else if (a == L"--offline") {
@@ -173,9 +177,10 @@ int WINAPI wWinMain(HINSTANCE, HINSTANCE, PWSTR, int) {
 
   int code = 0;
   if (panel) {
-    code = app::runCodexPanel(dataDir, mediaDir, demo, demoIPhone);
+    code = app::runCodexPanel(dataDir, mediaDir, demo, demoIPhone, screen);
   } else {
     app::MainWindow main(demo, dataDir, offline && !demo, mediaDir);
+    if (screen) main.showScreen();
     main.show();
     if (demoIPhone) main.model().selectDemoPhone(true);
     if (width > 0 && height > 0) main.window().setClientSize(width, height);

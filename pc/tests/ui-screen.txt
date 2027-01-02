@@ -1,0 +1,63 @@
+# Offline demo, safe to run on a workstation with no capture permissions.
+size 1280 720
+wait 500
+expect takes 2
+click 592 695
+wait 180
+expect page 6
+expect screenRecording 0
+expect screenEdit 0
+shot 01-ready
+click 393 49
+wait 200
+expect takes 2
+expect screenEdit 1
+shot 02-curves
+click 870 462
+key K
+key L
+key ctrl+Z
+key ctrl+Y
+shot 03-locked
+key ctrl+Z
+key ctrl+Z
+size 1600 900
+wait 200
+shot 04-wide-curves
+key shift+3
+expect page 3
+expect takes 2
+expect layout 1011
+key shift+6
+expect page 6
+click 370 48
+wait 180
+shot 05-wide-ready
+expect screenEdit 0
+click 60 87
+wait 100
+expect screenWidth 3840
+expect screenHeight 2160
+click 273 87
+wait 130
+expect screenWidth 2880
+expect screenHeight 1620
+drag 516 212 946 438
+wait 130
+expect screenWidth 1936 10
+expect screenHeight 1018 10
+drag 600 291 679 330 shift
+wait 130
+expect screenWidth 1936 10
+expect screenHeight 1018 10
+shot 05-region
+click 163 87
+wait 110
+expect screenWidth 3840
+click 1402 49
+shot 06-pointer
+key shift+2
+expect page 2
+expect mode 0
+expect takes 2
+quit

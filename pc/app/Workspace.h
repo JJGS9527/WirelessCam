@@ -12,13 +12,14 @@ class Editor;
 class PageButton;
 class DeliveryPanel;
 class Divider;
+class ScreenPanel;
 
 class Workspace final : public ui::Widget {
  public:
-  enum class Page { Media, Capture, Edit, Prompt, Deliver };
+  enum class Page { Media, Capture, Edit, Prompt, Deliver, Screen };
   Workspace(Model& model, Editor& editor);
   void setPanels(ui::Widget* files, ui::Widget* preview, ui::Widget* prompt, ui::Widget* side,
-                 ui::Widget* timeline, ui::Widget* meters);
+                 ui::Widget* timeline, ui::Widget* meters, ScreenPanel* screen);
   void select(Page page);
   void sync();
   void showPrompt();
@@ -49,11 +50,12 @@ class Workspace final : public ui::Widget {
   Model& model_;
   Editor& editor_;
   Page page_;
-  Preset presets_[5]{};
-  Preset panelPresets_[5]{};
+  Preset presets_[6]{};
+  Preset panelPresets_[6]{};
   bool inPanel_ = false;
   std::array<ui::Widget*, 6> panels_{};
-  std::array<PageButton*, 5> pages_{};
+  std::array<PageButton*, 6> pages_{};
+  ScreenPanel* screen_ = nullptr;
   PageButton *media_, *prompt_, *side_, *meters_, *help_, *reset_, *save_, *quick_;
   Divider* divider_;
   double spent_[6]{};

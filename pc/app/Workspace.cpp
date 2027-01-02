@@ -2,6 +2,7 @@
 
 #include "app/Dialogs.h"
 #include "app/Editor.h"
+#include "app/ScreenPanel.h"
 #include "ui/Window.h"
 
 #include <algorithm>
@@ -15,7 +16,7 @@ namespace {
 constexpr float kTopBar = 32;
 constexpr float kDivider = 4;
 constexpr float kGap = 2;
-constexpr float kPageWidth = 88;
+constexpr float kPageWidth = 86;
 constexpr float kMinPreview = 480;
 float bottomBar(float h) { return h < 800 ? 43.f : 49.f; }
 }  // namespace
@@ -40,6 +41,10 @@ class PageButton final : public Widget {
     if (page_) {
       float y = b.cy() - 16;
       c.icon(icon_, {b.cx() - 9, y, 18, 18}, fg);
+      if (icon_ == Icon::Viewer) {
+        c.fillCircle({b.cx()+8, y+2}, 4.1f, theme::chrome);
+        c.fillCircle({b.cx()+8, y+2}, 2.9f, theme::rec);
+      }
       c.text(label_, {b.x, y + 19, b.w, 16}, theme::fontTiny, fg, Align::Center);
       if (active_) c.fillRect({b.x, b.b() - 2, b.w, 2}, theme::accent);
     } else {
@@ -96,28 +101,29 @@ Workspace::Preset Workspace::defaults(Page page) {
     case Page::Edit:    return {true, false, true, true};
     case Page::Prompt:  return {false, true, false, false, 0.70f};
     case Page::Deliver: return {false, false, true, true, 0.63f};
+    case Page::Screen:  return {false, false, false, false};
   }
   return {true, false, true, true};
 }
 
 Workspace::Workspace(Model& model, Editor& editor)
     : model_(model), editor_(editor), page_(model.offline ? Page::Edit : Page::Capture) {
-  media_ = add<PageButton>(Icon::Media, L"媒体池", [this] { toggle(&Preset::media); });
+  media_ = add<PageButton>(Icon::Media, L"媒体池", [this] { if (page_ == Page::Screen) screen_->media(); else toggle(&Preset::media); });
   prompt_ = add<PageButton>(Icon::Prompt, L"提词器", [this] { toggle(&Preset::prompt); });
-  side_ = add<PageButton>(Icon::Inspector, L"检查器", [this] { toggle(&Preset::side); });
+  side_ = add<PageButton>(Icon::Inspector, L"检查器", [this] { if (page_ == Page::Screen) screen_->inspector(); else toggle(&Preset::side); });
   meters_ = add<PageButton>(Icon::Mixer, L"音频表", [this] { toggle(&Preset::meters); });
-  quick_ = add<PageButton>(Icon::Export, L"快速导出", [this] { editor_.exportVideo(); });
+  quick_ = add<PageButton>(Icon::Export, L"快速导出", [this] { if (page_ == Page::Screen) screen_->render(false); else editor_.exportVideo(); });
   quick_->tooltip = L"按当前时间线导出 MP4（Ctrl+E）";
-  save_ = add<PageButton>(Icon::Save, L"", [this] { if (save) save(); });
+  save_ = add<PageButton>(Icon::Save, L"", [this] { if (page_ == Page::Screen) screen_->save(true); else if (save) save(); });
   save_->tooltip = L"保存时间线和提词稿（Ctrl+S）";
   reset_ = add<PageButton>(Icon::Layout, L"", [this] { resetLayout(); });
   reset_->tooltip = L"恢复当前页面的默认布局";
-  help_ = add<PageButton>(Icon::Keyboard, L"", [this] { showShortcuts(*window()); });
+  help_ = add<PageButton>(Icon::Keyboard, L"", [this] { showShortcuts(*window(), page_ == Page::Screen); });
   help_->tooltip = L"查看快捷键（F1）";
-  constexpr Icon icons[] = {Icon::Media, Icon::Camera, Icon::Timeline, Icon::Prompt, Icon::Delivery};
-  constexpr const wchar_t* names[] = {L"媒体", L"拍摄", L"剪辑", L"提词", L"交付"};
-  constexpr const wchar_t* tips[] = {L"浏览拍摄素材", L"连接手机与录制", L"剪辑时间线", L"提词与排练", L"选择输出范围与导出"};
-  for (int i = 0; i < 5; ++i) {
+  constexpr Icon icons[] = {Icon::Media, Icon::Camera, Icon::Timeline, Icon::Prompt, Icon::Delivery, Icon::Viewer};
+  constexpr const wchar_t* names[] = {L"媒体", L"拍摄", L"剪辑", L"提词", L"交付", L"录屏"};
+  constexpr const wchar_t* tips[] = {L"浏览拍摄素材", L"连接手机与录制", L"剪辑时间线", L"提词与排练", L"选择输出范围与导出", L"屏幕录制与运镜曲线"};
+  for (int i = 0; i < 6; ++i) {
     auto page = static_cast<Page>(i);
     presets_[i] = defaults(page);
     panelPresets_[i] = panelDefault();
@@ -136,7 +142,8 @@ Workspace::Workspace(Model& model, Editor& editor)
 }
 
 void Workspace::setPanels(Widget* files, Widget* preview, Widget* prompt, Widget* side,
-                          Widget* timeline, Widget* meters) {
+                          Widget* timeline, Widget* meters, ScreenPanel* screen) {
+  screen_ = screen;
   panels_ = {files, preview, prompt, side, timeline, meters};
   mode_ = model_.previewMode;
   updateDocks();
@@ -154,6 +161,7 @@ void Workspace::setPanelLayout(bool value) {
 }
 
 void Workspace::resetLayout() {
+  if (page_ == Page::Screen) return screen_->resetLayout();
   preset() = inPanel_ ? panelDefault() : defaults(page_);
   updateDocks();
 }
@@ -165,17 +173,31 @@ void Workspace::toggle(bool Preset::*dock) {
 }
 
 void Workspace::showPrompt() {
+  if (page_ == Page::Screen) select(Page::Prompt);
   if (!preset().prompt) toggle(&Preset::prompt);
 }
 
 void Workspace::select(Page page) {
   if (editor_.dragging()) return;
+  if (page_ == Page::Screen && page != page_) {
+    if (screen_->busy()) return window()->toast(L"请先结束录屏或等待当前操作完成。");
+    if (!screen_->save()) return;
+  }
+  if (page == Page::Screen && (editor_.importing() || editor_.exporting() || editor_.scrubbing()))
+    return window()->toast(L"请稍候，时间线正在读取或导出素材。");
   if (model_.offline && page == Page::Capture) return;
   if (model_.recording() && page != Page::Capture && page != Page::Prompt) {
     window()->toast(L"正在录制，停录后可切换到剪辑或交付。");
     return;
   }
   page_ = page;
+  if (page == Page::Screen) {
+    // Leave the camera, teleprompter and editing mode untouched behind this page.
+    mode_ = model_.previewMode;
+    updateDocks();
+    sync();
+    return;
+  }
   if (page == Page::Prompt) preset().prompt = true;
   if (page == Page::Deliver) preset().side = true;
   if (page == Page::Media) preset().media = true;
@@ -187,13 +209,23 @@ void Workspace::select(Page page) {
 
 void Workspace::updateDocks() {
   auto& p = preset();
-  panels_[0]->setVisible(p.media);
-  panels_[2]->setVisible(p.prompt);
-  panels_[3]->setVisible(p.side);
-  panels_[5]->setVisible(p.meters);
-  media_->active(p.media);
+  bool screen = page_ == Page::Screen;
+  screen_->activate(screen, inPanel_);
+  for (int i=0; i<6; ++i) {
+    bool visible[] = {p.media,true,p.prompt,p.side,true,p.meters};
+    panels_[i]->setVisible(!screen && visible[i]);
+  }
+  divider_->setVisible(!screen);
+  prompt_->setVisible(!screen);
+  meters_->setVisible(!screen);
+  media_->setLabel(screen ? L"媒体池" : inPanel_ ? L"素材库" : L"媒体池");
+  side_->setLabel(screen ? L"检查器" : inPanel_ ? L"控制" : L"检查器");
+  save_->setLabel(screen ? L"保存" : L"");
+  quick_->tooltip = screen ? L"导出运镜效果为新 MP4（Ctrl+E）" : L"按当前时间线导出 MP4（Ctrl+E）";
+  save_->tooltip = screen ? L"保存录屏运镜曲线（Ctrl+S）" : L"保存时间线和提词稿（Ctrl+S）";
+  media_->active(screen ? false : p.media);
   prompt_->active(p.prompt);
-  side_->active(p.side);
+  side_->active(screen ? false : p.side);
   meters_->active(p.meters);
   for (size_t i = 0; i < pages_.size(); ++i) pages_[i]->active(i == static_cast<size_t>(page_));
   requestLayout();
@@ -201,16 +233,19 @@ void Workspace::updateDocks() {
 }
 
 void Workspace::sync() {
-  if (mode_ != model_.previewMode) {
+  if (page_ != Page::Screen && mode_ != model_.previewMode) {
     mode_ = model_.previewMode;
     page_ = mode_ == 0 ? Page::Capture : Page::Edit;
     updateDocks();
   }
   bool rec = model_.recording();
-  pages_[1]->setEnabled(!model_.offline);
-  for (int i : {0, 2, 4}) pages_[i]->setEnabled(!rec);
-  quick_->setEnabled(!model_.demo && !model_.takes.empty() && !editor_.exporting() && !rec);
-  save_->setEnabled(!model_.demo);
+  bool screen = page_ == Page::Screen;
+  bool free = !screen || !screen_->busy();
+  for (int i : {0, 2, 4, 5}) pages_[i]->setEnabled(!rec && (free || i == 5));
+  pages_[1]->setEnabled(free && !model_.offline);
+  pages_[3]->setEnabled(free);
+  quick_->setEnabled(screen ? screen_->canExport() : !model_.demo && !model_.takes.empty() && !editor_.exporting() && !rec);
+  save_->setEnabled(!model_.demo && free);
   int status = rec ? 3 : editor_.exporting() ? 2 : model_.connected() ? 1 : 0;
   int clips = static_cast<int>(model_.takes.size());
   if (status != status_ || clips != clipCount_) {
@@ -237,9 +272,17 @@ void Workspace::layout() {
   quick_->setBounds({b.r() - 261, b.y, 90, kTopBar - 1});
   reset_->setBounds({b.r() - 81, b.b() - footer, 38, footer});
   help_->setBounds({b.r() - 43, b.b() - footer, 38, footer});
-  const float pageWidth = std::min(kPageWidth, std::floor((b.w - 206) / 5));
-  for (int i = 0; i < 5; ++i) {
-    pages_[i]->setBounds({b.cx() + (i - 2.5f) * pageWidth, b.b() - footer + 1, pageWidth, footer - 1});
+  // Visual position is independent of the stable shortcuts and panel IDs.
+  constexpr int order[] = {0, 1, 5, 2, 3, 4};
+  const float pageWidth = std::min(kPageWidth, std::floor((b.w - 206) / 6));
+  for (int i = 0; i < 6; ++i)
+    pages_[order[i]]->setBounds({b.cx() + (i - 3.f) * pageWidth, b.b() - footer + 1, pageWidth, footer - 1});
+  if (page_ == Page::Screen) {
+    media_->setBounds({b.x+5,b.y,82,kTopBar-1});
+    save_->setBounds({b.x+90,b.y,69,kTopBar-1});
+    quick_->setBounds({b.r()-185,b.y,96,kTopBar-1});
+    screen_->setBounds({b.x,y,b.w,b.h-kTopBar-footer});
+    return;
   }
   if (inPanel_) return layoutPanel(b, top, high);
 
@@ -342,6 +385,16 @@ void Workspace::paint(Canvas& c) {
   Rect bottom{b.x, b.b() - footer + 1, b.w, footer - 1};
   c.fillRect(top, theme::chrome);
   c.fillRect(bottom, theme::chrome);
+  if (page_ == Page::Screen) {
+    for (float x : {b.x + 88, b.r() - 87}) c.vline(x,b.y+7,b.y+kTopBar-8,theme::line);
+    c.text(b.w < 800 ? L"无线相机    /    录屏" : L"无线相机    /    屏幕录制",top,theme::fontBold,theme::text,Align::Center);
+    auto col = screen_->recording() ? theme::rec : screen_->busy() ? theme::warn : theme::ok;
+    c.fillCircle({b.x+16,bottom.cy()},3.5f,col);
+    c.text(screen_->status(),{b.x+28,bottom.y,70,bottom.h},theme::fontSmall,theme::text);
+    c.vline(b.r()-86,bottom.cy()-7,bottom.cy()+7,theme::line);
+    if (b.w>900) c.text(L"WirelessCam",{b.r()-230,bottom.y,128,bottom.h},theme::fontSmall,theme::dim,Align::End);
+    return;
+  }
   for (float x : {b.x + 166, b.r() - 166}) c.vline(x, b.y + 7, b.y + kTopBar - 8, theme::line);
   std::wstring title = model_.offline ? L"无线相机    /    离线剪辑" :
                        model_.demo ? L"无线相机    /    演示工程" : L"无线相机    /    本地工程";

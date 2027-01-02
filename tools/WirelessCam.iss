@@ -91,11 +91,13 @@ zh.UninstallStatusLabel=正在卸载 %1，请稍候。
 en.Main=WirelessCam
 en.Demo=WirelessCam Demo
 en.Offline=WirelessCam Offline Editor
+en.Screen=WirelessCam Screen Recorder
 en.Panel=Copy Codex panel address
 en.Desktop=Create a desktop shortcut
 zh.Main=无线相机
 zh.Demo=无线相机 · 演示模式
 zh.Offline=无线相机 · 离线剪辑
+zh.Screen=无线相机 · 屏幕录制
 zh.Panel=无线相机 · 复制 Codex 面板地址
 zh.Desktop=创建桌面快捷方式
 
@@ -109,6 +111,7 @@ Source: "{#Stage}\*"; DestDir: "{app}"; Flags: ignoreversion
 [Icons]
 Name: "{group}\{cm:Main}"; Filename: "{app}\WirelessCam.exe"; WorkingDir: "{app}"; Check: not LocalOnly
 Name: "{group}\{cm:Offline}"; Filename: "{app}\WirelessCam.exe"; Parameters: "--offline"; WorkingDir: "{app}"; Check: not LocalOnly
+Name: "{group}\{cm:Screen}"; Filename: "{app}\WirelessCam.exe"; Parameters: "--screen"; WorkingDir: "{app}"; Check: not LocalOnly
 Name: "{group}\{cm:Demo}"; Filename: "{app}\WirelessCam.exe"; Parameters: "--demo"; WorkingDir: "{app}"; Check: not LocalOnly
 Name: "{group}\{cm:Panel}"; Filename: "{app}\复制 Codex 面板地址.cmd"; WorkingDir: "{app}"; IconFilename: "{app}\WirelessCam.exe"; Check: not LocalOnly
 Name: "{userdesktop}\{cm:Main}"; Filename: "{app}\WirelessCam.exe"; WorkingDir: "{app}"; Tasks: desktopicon; Check: not LocalOnly

@@ -53,6 +53,7 @@ node --test tools\check-panel-client.mjs
 python tools\check-editor.py --native
 python tools\check-scrub.py
 python tools\check-panel.py
+python tools\check-screen.py
 .\tools\ui-test-all.cmd -SkipHardware
 ```
 
@@ -60,6 +61,17 @@ python tools\check-panel.py
 - `check-tools.py` 只用临时目录、假令牌和回环服务器。剪辑测试创建合成视频，检查旋转、帧数、双音轨、项目恢复、导出和媒体池操作。侧栏测试如需覆盖视频播放，可将上述剪辑测试生成的 3 秒 `横屏.mp4` 通过 `--media` 传入。
 - `check-scrub.py` 生成两份带帧号的静音素材，跨切点、变帧率和正反向拖动时逐次比对侧栏像素与帧时间，并检查松手后是否切回原片。加 `--large` 可测试 2880×2160 素材。耗时统计包含本机渲染与侧栏传输，不包含浏览器合成。
 - `ui-test-all.cmd` 使用 PowerShell 7 的 `pwsh`，日志位于 `pc/build/ui-test/summary.log`。硬件相关测试请阅读脚本并选择合适的设备后单独运行。
+
+### 屏幕录制验证
+
+`check-screen.py` 默认只测试曲线、平移跟随、裁切上限、长视频时间精度和本地持久化。下列两条实录命令只选择独立测试窗口，分别使用新的媒体和工程目录。不会启动手机联机、麦克风或系统声音。
+
+- `python tools/check-screen.py --background-window` 在后台绘制动态画面，通过真实录制按钮、60 fps 选项和倒计时启停录制，解码检查画面变化，再修改曲线、重开工程、取消渲染并追加成片。第二段录制会在录制中退出测试窗口，验证自动保留已录部分。
+- `python tools/check-screen.py --capture-own-window` 会短暂显示置顶测试窗口，并在确认目标和输入空闲后移动系统鼠标，点击窗口内的两个测试按钮。请在电脑空闲时运行。其他操作移动鼠标或遮住目标时，测试会中止。
+- `python tools/check-screen.py --take "<测试原片路径>"` 复制带两次点击的测试原片和两个同名文件，在副本上验证逐帧定位、锁定、贝塞尔手柄、局部重算、侧栏布局和加入时间线。
+- `pc/build/RelWithDebInfo/WirelessCamScreenChecks.exe "<新建的空目录路径>" --codecs --hevc` 检查显卡裁切、负坐标显示器、缩略图颜色，用合成信号检查 H.264、H.265 和三条 AAC 音轨。测试不打开音频设备。目录必须尚未创建。没有 HEVC 编码器时可省略 `--hevc`。
+- 单独启动录屏可用 `WirelessCam.exe --screen`。侧栏新会话支持 `open-codex-panel.ps1 -Screen`。两种启动方式都不会自动选择捕获目标。
+- 验证安装包时加 `--exe "<安装路径>/WirelessCam.exe" --check-dir pc/build/Release --mf`。测试工具从构建目录运行，实际录屏和渲染由安装版完成，最后用 Windows 自带解码器核对两份视频的总帧数和音轨。
 
 ### Android 独立模拟器
 
@@ -143,6 +155,7 @@ python tools\check-panel.py --exe pc\build\Release\WirelessCam.exe
 | 4 | 电脑录音、文件传输、音画对齐、合成视频、删除手机上的原文件 | 完成，见 [记录](step4-transfer-merge.md) |
 | 5 | 剪辑和导出：时间线播放、分割、删除、修剪、调整顺序、撤销，导出 MP4（H.264 只重新压缩剪切点附近） | 完成，见 [记录](step5-editing.md) |
 | 6 | 时间线、剪辑预览、素材恢复、录制与传输异常处理、断线重连和本地打包 | 已实现，真机回归范围见 [验证记录](step6-workflow.md) |
+| 7 | 屏幕录制、鼠标跟随、运镜与指针曲线、独立成片和时间线追加 | [操作说明](screen-recording.md) |
 
 ## 目录
 
@@ -162,8 +175,9 @@ python tools\check-panel.py --exe pc\build\Release\WirelessCam.exe
 | `pc/app/` | 电脑端软件 |
 | `pc/core/` | 电脑端 Rust 核心库：连接手机、时钟同步、麦克风和录音、文件传输、音画对齐、H.264 编码参数处理 |
 | `pc/media/` | 电脑端画面解码、合成视频、时间线播放、导出（FFmpeg） |
+| `pc/screen/`、`pc/app/Screen*.cpp` | Windows 图形捕获、鼠标轨迹、声音混合、镜头曲线、预览和渲染 |
 | `pc/app/Transfers.cpp` | 录像停止后的传输、对齐、合成、删除手机原文件 |
-| `pc/app/Workspace.cpp`、`pc/app/SourceMonitor.cpp` | 五个桌面页面、面板布局和独立源素材预览 |
+| `pc/app/Workspace.cpp`、`pc/app/SourceMonitor.cpp` | 六个桌面页面、面板布局和独立源素材预览 |
 | `pc/app/CodexPanel.cpp`、`pc/core/src/panel.rs`、`pc/panel/` | 本机面板会话、回环连接和浏览器交互 |
 | `tools/open-codex-panel.ps1`、`tools/check-panel.py` | 启动或复用面板、隔离测试和截图 |
 | `pc/app/Editor.cpp` | 时间线：播放、剪辑、撤销、保存、导出 |

@@ -8,14 +8,16 @@ param(
   [string]$InnoCompiler,
   [switch]$Installer,
   [switch]$PcOnly,
-  [switch]$IncludeIOS
+  [switch]$IncludeIOS,
+  [string]$BuildDir,
+  [switch]$ScreenChecksOnly
 )
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'archive-tools.ps1')
 $root = Split-Path $PSScriptRoot -Parent
 if (!$Destination) { $Destination = Join-Path $root 'publish' }
 $Destination = [IO.Path]::GetFullPath($Destination)
-$build = Join-Path $root "pc\build\$Configuration"
+$build = if ($BuildDir) { (Resolve-Path -LiteralPath $BuildDir).Path } else { Join-Path $root "pc\build\$Configuration" }
 $versionText = Get-Content -LiteralPath (Join-Path $root 'pc\CMakeLists.txt') -Raw -Encoding utf8
 if ($versionText -notmatch 'project\(WirelessCam VERSION ([0-9.]+) ') { throw 'Missing PC version' }
 $version = $Matches[1]
@@ -23,6 +25,22 @@ $release = "WirelessCam-$version-win-x64"
 $exeInfo = [Diagnostics.FileVersionInfo]::GetVersionInfo((Join-Path $build 'WirelessCam.exe'))
 if ($exeInfo.ProductVersion -ne $version) {
   throw "Rebuild the desktop application before packaging. Expected $version, found $($exeInfo.ProductVersion)."
+}
+if ($Configuration -eq 'Release') {
+  # Scan both UTF-8 and UTF-16LE without assuming any alignment in the PE.
+  $raw = [Text.Encoding]::GetEncoding(28591)
+  $binary = $raw.GetString([IO.File]::ReadAllBytes((Join-Path $build 'WirelessCam.exe')))
+  foreach ($prefix in @($root,$build,$env:USERPROFILE,$env:CARGO_HOME,$env:RUSTUP_HOME)) {
+    if (!$prefix -or $prefix.Length -lt 5) { continue }
+    foreach ($name in @($prefix.Replace('/','\'),$prefix.Replace('\','/'))) {
+      foreach ($encoding in @([Text.Encoding]::UTF8,[Text.Encoding]::Unicode)) {
+        $needle = $raw.GetString($encoding.GetBytes($name))
+        if ($binary.IndexOf($needle,[StringComparison]::OrdinalIgnoreCase) -ge 0) {
+          throw 'Release executable contains a local build or user path. Check WinRT and Rust path handling.'
+        }
+      }
+    }
+  }
 }
 $files = @('WirelessCam.exe')
 foreach ($lib in @('avcodec','avformat','avutil','swresample','swscale')) {
@@ -67,6 +85,7 @@ foreach ($notice in 'LICENSE','THIRD_PARTY_NOTICES.md') {
 }
 Copy-Item -LiteralPath (Join-Path $root 'docs\quick-start.md') -Destination (Join-Path $stage '使用说明.md')
 Copy-Item -LiteralPath (Join-Path $root 'docs\preview-prompter.jpg') -Destination $stage
+Copy-Item -LiteralPath (Join-Path $root 'docs\screen-recording.md') -Destination $stage
 Copy-Item -LiteralPath (Join-Path $PSScriptRoot 'open-codex-panel.ps1') -Destination $stage
 Set-Content -LiteralPath (Join-Path $stage '复制 Codex 面板地址.cmd') -Encoding ascii -Value @(
   '@echo off',
@@ -74,6 +93,7 @@ Set-Content -LiteralPath (Join-Path $stage '复制 Codex 面板地址.cmd') -Enc
   'pause'
 )
 Set-Content -LiteralPath (Join-Path $stage '离线剪辑.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --offline'
+Set-Content -LiteralPath (Join-Path $stage '屏幕录制.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --screen'
 Set-Content -LiteralPath (Join-Path $stage '演示模式.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo'
 Set-Content -LiteralPath (Join-Path $stage 'iPhone演示.cmd') -Encoding ascii -Value '@start "" "%~dp0WirelessCam.exe" --demo-iphone'
 if ($Configuration -eq 'Release') {
@@ -95,16 +115,22 @@ function Test-PackageUI([string]$ScriptName, [string]$FolderName, [string]$Mode 
   $outDir = Join-Path $work $FolderName
   [IO.Directory]::CreateDirectory($outDir) | Out-Null
   $test = Join-Path $root "pc\tests\$ScriptName.txt"
-  & $app $Mode --data-dir (Join-Path $outDir 'data') --script $test --out $outDir | Out-Null
+  $media = Join-Path $outDir 'media'
+  [IO.Directory]::CreateDirectory($media) | Out-Null
+  & $app $Mode --data-dir (Join-Path $outDir 'data') --media-dir $media --script $test --out $outDir | Out-Null
   $log = Join-Path $outDir 'script.log'
   if ($LASTEXITCODE -ne 0 -or !(Select-String -LiteralPath $log -Pattern '^SCRIPT_DONE failures=0$' -Quiet)) {
     throw "Packaged UI check failed. See $outDir."
   }
   "Test report $log"
 }
-Test-PackageUI 'ui-workspace' 'smoke'
-Test-PackageUI 'ui-prompt-overlay' 'prompt'
-Test-PackageUI 'ui-framing' 'framing'
+Test-PackageUI 'ui-screen' 'screen'
+Test-PackageUI 'ui-screen-launch' 'screen-launch' '--screen'
+if (!$ScreenChecksOnly) {
+  Test-PackageUI 'ui-workspace' 'smoke'
+  Test-PackageUI 'ui-prompt-overlay' 'prompt'
+  Test-PackageUI 'ui-framing' 'framing'
+}
 if ($IncludeIOS) {
   Test-PackageUI 'ui-iphone' 'iphone'
   Test-PackageUI 'ui-iphone-launch' 'iphone-launch' '--demo-iphone'

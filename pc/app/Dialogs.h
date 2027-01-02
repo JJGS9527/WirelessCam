@@ -10,7 +10,7 @@
 
 namespace app {
 
-void showShortcuts(ui::Window& window);
+void showShortcuts(ui::Window& window, bool screen = false);
 
 struct InputDialogOptions {
   std::wstring title;

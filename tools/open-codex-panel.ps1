@@ -6,6 +6,7 @@ param(
   [string]$DataDir,
   [string]$MediaDir,
   [switch]$Demo,
+  [switch]$Screen,
   [switch]$CopyLink
 )
 $ErrorActionPreference = 'Stop'
@@ -39,6 +40,7 @@ if (!$url) {
   }
   $argv = @('--panel', '--data-dir', (ConvertTo-PanelArgument $DataDir))
   if ($Demo) { $argv += '--demo' }
+  if ($Screen) { $argv += '--screen' }
   if ($MediaDir) {
     $argv += @('--media-dir', (ConvertTo-PanelArgument $MediaDir))
   }

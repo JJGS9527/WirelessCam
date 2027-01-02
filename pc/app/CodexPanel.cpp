@@ -2,6 +2,7 @@
 
 #include "app/Json.h"
 #include "app/MainWindow.h"
+#include "app/ScreenPanel.h"
 #include "app/SourceMonitor.h"
 #include "ui/Window.h"
 #include "wcam_core.h"
@@ -60,7 +61,8 @@ void dispatch(Window& w, const json::Value& e) {
     if (ctrl && key == 'V') return;  // only accept text delivered by a user-initiated paste event
     if (key == VK_BACK || key == VK_TAB || key == VK_RETURN || key == VK_ESCAPE || key == VK_SPACE ||
         (key >= VK_PRIOR && key <= VK_DOWN) || key == VK_DELETE || (key >= '0' && key <= '9') ||
-        (key >= 'A' && key <= 'Z') || key == VK_F1 || key == VK_F5)
+        (key >= 'A' && key <= 'Z') || key == VK_F1 || key == VK_F5 || key == VK_F9 ||
+        key == VK_OEM_PLUS || key == VK_OEM_MINUS || key == VK_ADD || key == VK_SUBTRACT)
       w.injectKey(static_cast<UINT>(key), ctrl, shift);
     return;
   }
@@ -86,7 +88,7 @@ class PanelSession {
     wcam_panel_stop(server_);
   }
 
-  int run(bool demo, bool demoIPhone) {
+  int run(bool demo, bool demoIPhone, bool screen) {
     const auto key = randomKey();
     uint16_t port = 0;
     // Only time-sensitive, bounded workers get a small scheduling boost.
@@ -104,6 +106,7 @@ class PanelSession {
     }
     address_ = "http://127.0.0.1:" + std::to_string(port) + "/#" + key;
     start(demo ? "demo" : "offline");
+    if (screen) main_->showScreen();
     if (demo && demoIPhone) main_->model().selectDemoPhone(true);
     if (!publish(true)) {
       log(L"Panel: session information could not be written");
@@ -158,6 +161,7 @@ class PanelSession {
   }
 
   void dock(bool value) {
+    if (main_->screen().recording()) return;
     auto& w = main_->window();
     w.cancelPointer();
     w.lockRealInput(value);
@@ -259,16 +263,21 @@ class PanelSession {
     auto& m = main_->model();
     const auto& source = main_->source();
     const bool monitoring = source.active() && source.ready();
-    const bool playing = monitoring ? source.source().playing : m.playing;
-    const bool liveView = !monitoring && m.previewMode == 0 && m.connected();
-    const bool moving = playing || liveView || m.recording() || m.prompt.playing || nowSeconds() - lastInput_ < 0.6;
+    const auto& screen = main_->screen();
+    const bool playing = screen.visible() ? screen.playing() : monitoring ? source.source().playing : m.playing;
+    const bool liveView = screen.visible() ? screen.live() : !monitoring && m.previewMode == 0 && m.connected();
+    const bool moving = playing || liveView || screen.busy() || m.recording() || m.prompt.playing || nowSeconds() - lastInput_ < 0.6;
     auto meta = json::Object().add("mode", mode()).add("desktop", !w.inPanel())
         .add("stream", 1).add("seq", ++sequence_).add("moving", moving).add("liveView", liveView)
         .add("pw", frameWidth_).add("ph", frameHeight_).add("videoTime", main_->displayedTime())
         .add("videoProxy", main_->displayedProxy())
         .add("w", w.clientSize().w).add("h", w.clientSize().h)
         .add("cursor", cursorName(w.currentCursor())).add("text", w.textFocused())
-        .add("recording", m.recording()).add("connected", m.connected())
+        .add("recording", m.recording() || screen.recording()).add("connected", m.connected())
+        .add("screenEdit", screen.visible() && screen.editing()).add("screenRecording", screen.recording())
+        .add("screenTime", screen.time()).add("screenDuration", screen.duration())
+        .add("screenFilteredWindow", screen.filteredWindow()).add("screenWindow", screen.chosenWindow())
+        .add("screenZoom", screen.zoom())
         .add("promptOverlay", m.prompt.overlay).add("promptOverlayVisible", m.prompt.overlayVisible)
         .add("promptPlaying", m.prompt.playing).add("promptProgress", m.prompt.progress)
         .add("promptOverlayY", m.prompt.overlayY).add("promptEditing", m.prompt.editing)
@@ -295,7 +304,7 @@ class PanelSession {
         .add("sourceHead", monitoring ? source.source().playhead : 0.)
         .add("length", m.timelineLength()).add("time", m.playhead).add("selected", m.selectedTake)
         .add("page", main_->currentPage()).add("modal", w.modalOpen())
-        .add("busy", main_->exporting() || main_->importing())
+        .add("busy", main_->exporting() || main_->importing() || screen.busy())
         .add("warning", warning).add("quit", quit).str();
     wcam_panel_send(server_, reinterpret_cast<const uint8_t*>(meta.data()), meta.size(), jpeg.data(), jpeg.size());
     if (quit) w.close();
@@ -316,8 +325,8 @@ class PanelSession {
 };
 }  // namespace
 
-int runCodexPanel(const std::wstring& dataDir, const std::wstring& mediaDir, bool demo, bool demoIPhone) {
+int runCodexPanel(const std::wstring& dataDir, const std::wstring& mediaDir, bool demo, bool demoIPhone, bool screen) {
   PanelSession panel(dataDir, mediaDir);
-  return panel.run(demo, demoIPhone);
+  return panel.run(demo, demoIPhone, screen);
 }
 }  // namespace app

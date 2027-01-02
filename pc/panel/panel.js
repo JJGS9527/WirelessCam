@@ -400,7 +400,7 @@ document.addEventListener("keydown",e=>{
   if (e.ctrlKey && k === 86) return;
   if (state.text && !e.ctrlKey && (e.key.length === 1 || k === 229)) return;
   if (!(k === 8 || k === 9 || k === 13 || k === 27 || k === 32 || (k>=33 && k<=40) ||
-        k === 46 || (k>=48 && k<=90) || k===112 || k===116)) return;
+        k === 46 || (k>=48 && k<=90) || k===112 || k===116 || (state.page===6 && [107,109,120,187,189].includes(k)))) return;
   e.preventDefault();
   send(["key",k,e.ctrlKey,e.shiftKey,e.repeat]);
 });

@@ -3,6 +3,7 @@
 #include "media/MfCheck.h"
 
 #include <mfapi.h>
+#include <mferror.h>
 #include <mfidl.h>
 #include <mfreadwrite.h>
 #include <wrl/client.h>
@@ -33,7 +34,14 @@ MfCheckResult mfCheck(const std::wstring& path) {
     }
     reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_ALL_STREAMS), FALSE);
     reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), TRUE);
-    reader->SetStreamSelection(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), TRUE);
+    // A screen take can be video-only. Absence of a stream is valid. An
+    // existing stream which fails to decode must still fail verification.
+    const DWORD audio = static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM);
+    ComPtr<IMFMediaType> nativeAudio;
+    hr = reader->GetNativeMediaType(audio, 0, &nativeAudio);
+    const bool hasAudio = SUCCEEDED(hr);
+    if (FAILED(hr) && hr != MF_E_INVALIDSTREAMNUMBER) r.error = "cannot inspect audio stream";
+    if (hasAudio && FAILED(reader->SetStreamSelection(audio, TRUE))) r.error = "cannot select audio stream";
     ComPtr<IMFMediaType> vt, at;
     MFCreateMediaType(&vt);
     vt->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Video);
@@ -44,20 +52,21 @@ MfCheckResult mfCheck(const std::wstring& path) {
       MFShutdown();
       return r;
     }
-    MFCreateMediaType(&at);
-    at->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
-    at->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_Float);
-    if (FAILED(reader->SetCurrentMediaType(static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM), nullptr, at.Get()))) {
-      r.error = "no decoder for the sound";
+    if (hasAudio) {
+      MFCreateMediaType(&at);
+      at->SetGUID(MF_MT_MAJOR_TYPE, MFMediaType_Audio);
+      at->SetGUID(MF_MT_SUBTYPE, MFAudioFormat_Float);
+      if (FAILED(reader->SetCurrentMediaType(audio, nullptr, at.Get()))) r.error = "no decoder for the sound";
     }
-    for (DWORD stream : {static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), static_cast<DWORD>(MF_SOURCE_READER_FIRST_AUDIO_STREAM)}) {
+    for (DWORD stream : {static_cast<DWORD>(MF_SOURCE_READER_FIRST_VIDEO_STREAM), audio}) {
+      if (stream == audio && !hasAudio) continue;
       for (;;) {
         DWORD index = 0, flags = 0;
         LONGLONG ts = 0;
         ComPtr<IMFSample> sample;
         hr = reader->ReadSample(stream, 0, &index, &flags, &ts, &sample);
         if (FAILED(hr) || (flags & MF_SOURCE_READERF_ERROR)) {
-          r.error = "decoding failed";
+          r.error = stream == audio ? "audio decoding failed" : "video decoding failed";
           break;
         }
         if (flags & MF_SOURCE_READERF_ENDOFSTREAM) break;
@@ -72,6 +81,7 @@ MfCheckResult mfCheck(const std::wstring& path) {
         }
       }
     }
+    if (r.error.empty() && !r.videoFrames) r.error = "empty video";
     r.ok = r.error.empty();
   }
   MFShutdown();
